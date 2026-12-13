@@ -1,7 +1,7 @@
 #![allow(static_mut_refs)]
 #![allow(dead_code)]
 //! CIPHERLAB engine — единый модуль.
-//! Арена, 43 экспорта, корпуса, лексикон, n-граммы, токенизаторы,
+//! Арена и экспортный API, корпуса, лексикон, n-граммы, токенизаторы,
 //! сеть (RMSNorm/RoPE/линейное внимание/SwiGLU/top-k MoE/AdamW/EMA),
 //! все решатели, оркестратор, интроспекция, батарея.
 //! Все pointer-аргументы — смещения внутри арены. Абсолют = arena_ptr() + off.
@@ -50,7 +50,7 @@ const RU_A: [char; 32] = [
     'Р','С','Т','У','Ф','Х','Ц','Ч','Ш','Щ','Ъ','Ы','Ь','Э','Ю','Я',
 ];
 const ENF: [f64; 26] = [8.167,1.492,2.782,4.253,12.702,2.228,2.015,6.094,6.966,0.153,0.772,4.025,2.406,6.749,7.507,1.929,0.095,5.987,6.327,9.056,2.758,0.978,2.360,0.150,1.974,0.074];
-const RUF: [f64; 32] = [8.01,1.59,4.54,1.70,2.98,8.45,0.94,1.65,7.35,1.21,3.49,4.40,3.21,6.70,10.97,2.81,4.73,1.74,5.47,6.26,0.26,0.97,0.48,1.44,0.73,0.36,0.04,1.90,1.74,0.32,0.64,2.01];
+const RUF: [f64; 32] = [8.01,1.59,4.54,1.70,2.98,8.45,0.94,1.65,7.35,1.21,3.49,4.40,3.21,6.70,10.97,2.81,4.73,5.47,6.26,2.62,0.26,0.97,0.48,1.44,0.73,0.36,0.04,1.90,1.74,0.32,0.64,2.01];
 
 static mut ARENA: [u8; ARENA_SIZE] = [0; ARENA_SIZE];
 static mut STATE: [i32; 64] = [0; 64];
@@ -88,8 +88,10 @@ static mut NQ: [u32; 2] = [0; 2];
 
 fn lower_char(c: char, lang: i32) -> i32 {
     if lang == 1 {
-        let l = if c == 'Ё' || c == 'ё' { 'е' } else { c.to_ascii_lowercase() };
-        for i in 0..NRU { if RU_A[i].to_ascii_lowercase() == l { return i as i32; } }
+        let l = if c == 'Ё' || c == 'ё' { 'е' } else { c.to_lowercase().next().unwrap_or(c) };
+        for i in 0..NRU {
+            if RU_A[i].to_lowercase().next().unwrap_or(RU_A[i]) == l { return i as i32; }
+        }
         -1
     } else {
         let l = c.to_ascii_lowercase();
@@ -219,6 +221,28 @@ pub extern "C" fn load_corpus(lang: i32, off: u32, len: u32) -> i32 {
 }
 
 #[no_mangle]
+pub extern "C" fn lex_load(off: u32, len: u32) -> i32 {
+    unsafe {
+        let mut i = 0usize;
+        let end = len as usize;
+        while i < end {
+            let lang = rd8(off as usize + i);
+            if lang == 255 { break; }
+            if i + 2 > end { return -1; }
+            let n = rd8(off as usize + i + 1) as usize;
+            i += 2;
+            if i + n > end { return -1; }
+            if lang <= 1 && (2..=18).contains(&n) {
+                let word = core::slice::from_raw_parts(cp().add(off as usize + i), n);
+                if word.iter().all(|&c| (c as usize) < az(lang as i32)) { lex_add(lang as i32, word); }
+            }
+            i += n;
+        }
+        (LEX_WORDS[0] + LEX_WORDS[1]) as i32
+    }
+}
+
+#[no_mangle]
 pub extern "C" fn lex_count(lang: i32) -> i32 {
     unsafe { if lang == 0 || lang == 1 { LEX_WORDS[lang as usize] as i32 }
              else { (LEX_WORDS[0] + LEX_WORDS[1]) as i32 } }
@@ -260,7 +284,7 @@ pub extern "C" fn rnd() -> i32 {
     unsafe { for i in 0..n as usize { if rd8(a as usize + i) != rd8(b as usize + i) { return 0; } } } 1
 }
 #[no_mangle] pub extern "C" fn lnf(x: f64) -> f64 { if x <= 0.0 { -700.0 } else { x.ln() } }
-#[no_mangle] pub extern "C" fn expf(x: f64) -> f64 { if x < -700.0 { 0.0 } else if x > 700.0 { f64::MAX } else { x.exp() } }
+#[no_mangle] pub extern "C" fn exp64(x: f64) -> f64 { if x < -700.0 { 0.0 } else if x > 700.0 { f64::MAX } else { x.exp() } }
 
 #[no_mangle]
 pub extern "C" fn ioc(ptr: i32, n: i32, nn: i32) -> f64 {
@@ -919,6 +943,7 @@ static mut NN_EPOCHS: u32 = 0;
 static mut NN_STEPS: u32 = 0;
 static mut NN_TOKENS: u64 = 0;
 static mut NN_GNORM: f64 = 0.0;
+static mut NN_AUX: f64 = 0.0;
 static mut NN_LR: f64 = 0.0;
 static mut NN_TRAINED: bool = false;
 static mut NN_MICRO: i32 = 0;
@@ -1089,6 +1114,7 @@ pub extern "C" fn net_build(d: i32, v: i32, e: i32, k: i32, cap: i32) -> i32 {
 #[no_mangle] pub extern "C" fn net_steps() -> i32 { unsafe { NN_STEPS as i32 } }
 #[no_mangle] pub extern "C" fn net_tokens() -> f64 { unsafe { NN_TOKENS as f64 } }
 #[no_mangle] pub extern "C" fn net_gnorm() -> f64 { unsafe { NN_GNORM } }
+#[no_mangle] pub extern "C" fn net_loss_aux() -> f64 { unsafe { NN_AUX } }
 #[no_mangle] pub extern "C" fn net_lr() -> f64 { unsafe { NN_LR } }
 #[no_mangle] pub extern "C" fn net_trained() -> i32 { unsafe { if NN_TRAINED {1} else {0} } }
 #[no_mangle] pub extern "C" fn net_hot_alloc() -> i32 { 0 }
@@ -1111,11 +1137,11 @@ pub extern "C" fn net_feat(off: u32) {
 }
 
 #[no_mangle]
-pub extern "C" fn net_pass(ids_off: u32, n: i32, train: i32, sur_off: u32) -> i32 {
+pub extern "C" fn net_pass(ids_off: u32, n: i32, train: i32, sur_off: u32) -> f64 {
     unsafe {
-        if !NM.built { return -1; }
+        if !NM.built { return -1.0; }
         let n = n as usize;
-        if n < 3 || n + 1 > NM.cap { return -1; }
+        if n < 3 || n + 1 > NM.cap { return -1.0; }
         let m = n - 1;
         let d = NM.d; let v = NM.v; let e = NM.e; let k = NM.k;
         let ff = NM.ff; let f = NM.f; let dc = NM.dc; let half = d / 2;
@@ -1126,7 +1152,7 @@ pub extern "C" fn net_pass(ids_off: u32, n: i32, train: i32, sur_off: u32) -> i3
         for i in 0..d*d { fs(NM.s + i*4, 0.0); }
         for i in 0..d { fs(NM.z + i*4, 0.0); }
         for i in 0..e { fs(NM.gsum + i*4, 0.0); }
-        if train != 0 { for i in 0..P_N { let b = go_(i); let len = if i+1 < P_N { NM.poff[i+1] } else { NM.params }; for j in NM.poff[i]..len { fs(b + j*4, 0.0); } } }
+        if train != 0 && NN_MICRO == 0 { for i in 0..P_N { let b = go_(i); let len = if i+1 < P_N { NM.poff[i+1] } else { NM.params }; for j in NM.poff[i]..len { fs(b + j*4, 0.0); } } }
         let mut ce = 0f32; let mut lse_s = 0f32;
         for t in 0..m {
             let ob = t*d; let sb = t*d*d; let fb = t*ff; let cb = t*dc; let xb = t*half;
@@ -1155,14 +1181,14 @@ pub extern "C" fn net_pass(ids_off: u32, n: i32, train: i32, sur_off: u32) -> i3
             for i in 0..d {
                 fs(NM.vs + (ob+i)*4, fg(NM.vv + i*4));
                 let a = fg(NM.qs + (ob+i)*4); let b = fg(NM.ks + (ob+i)*4);
-                fs(NM.af + (ob+i)*4, if a > 0.0 { a+1.0 } else { a.exp() });
-                fs(NM.bf + (ob+i)*4, if b > 0.0 { b+1.0 } else { b.exp() });
+                fs(NM.af + (ob+i)*4, if a > 0.0 { a+1.0 } else { (a as f64).exp() as f32 });
+                fs(NM.bf + (ob+i)*4, if b > 0.0 { b+1.0 } else { (b as f64).exp() as f32 });
             }
             for i in 0..d {
-                let bv = fg(NM.bf + (ob+i)*4); let vv = fg(NM.vs + (ob+i)*4);
+                let bv = fg(NM.bf + (ob+i)*4);
                 for j in 0..d {
                     let o = NM.s + (i*d+j)*4;
-                    fs(o, lam*fg(o) + bv*vv);
+                    fs(o, lam*fg(o) + bv*fg(NM.vs + (ob+j)*4));
                 }
                 let zo = NM.z + i*4; fs(zo, lam*fg(zo) + bv);
             }
@@ -1189,7 +1215,7 @@ pub extern "C" fn net_pass(ids_off: u32, n: i32, train: i32, sur_off: u32) -> i3
                 mv(NM.bb + fb*4, po(P_W3), NM.ns + ob*4, ff, d);
                 for i in 0..ff {
                     let bx = fg(NM.bb + (fb+i)*4);
-                    let ex = (-bx).exp();
+                    let ex = (-(bx as f64)).exp() as f32;
                     fs(NM.sb + (fb+i)*4, bx/(1.0+ex));
                     fs(NM.hh + (fb+i)*4, fg(NM.aa + (fb+i)*4) * fg(NM.sb + (fb+i)*4));
                 }
@@ -1201,7 +1227,7 @@ pub extern "C" fn net_pass(ids_off: u32, n: i32, train: i32, sur_off: u32) -> i3
             let mut zm = f32::NEG_INFINITY;
             for j in 0..e { let x = fg(NM.zl + j*4); if x > zm { zm = x; } }
             let mut ps = 0f32;
-            for j in 0..e { let x = (fg(NM.zl + j*4) - zm).exp(); fs(NM.pp + (t*e+j)*4, x); ps += x; }
+            for j in 0..e { let x = ((fg(NM.zl + j*4) - zm) as f64).exp() as f32; fs(NM.pp + (t*e+j)*4, x); ps += x; }
             for j in 0..e {
                 let o = NM.pp + (t*e+j)*4;
                 fs(o, fg(o)/ps);
@@ -1246,7 +1272,7 @@ pub extern "C" fn net_pass(ids_off: u32, n: i32, train: i32, sur_off: u32) -> i3
             let mut mx = f32::NEG_INFINITY;
             for x in 0..v { let o = fg(NM.lg + (t*v+x)*4); if o > mx { mx = o; } }
             let mut sm = 0f32;
-            for x in 0..v { let el = (fg(NM.lg + (t*v+x)*4) - mx).exp(); fs(NM.pr + (t*v+x)*4, el); sm += el; }
+            for x in 0..v { let el = ((fg(NM.lg + (t*v+x)*4) - mx) as f64).exp() as f32; fs(NM.pr + (t*v+x)*4, el); sm += el; }
             let iv = 1.0/sm;
             for x in 0..v { let o = NM.pr + (t*v+x)*4; fs(o, fg(o)*iv); }
             let tgt = id(t+1);
@@ -1262,9 +1288,10 @@ pub extern "C" fn net_pass(ids_off: u32, n: i32, train: i32, sur_off: u32) -> i3
             bal += dd*dd;
             fs(NM.balg + j*4, 2.0*NM.bal*e as f32*dd/m as f32);
         }
-        bal *= NM.bal * e as f32;
-        let _ = NM.zlc * lse_s / m as f32;
-        if train == 0 { return (ce as f64 * 1e6) as i32; }
+        bal *= NM.bal*e as f32;
+        let zlv = NM.zlc * lse_s / m as f32;
+        NN_AUX = (bal + zlv) as f64;
+        if train == 0 { return ce as f64; }
         for i in 0..d*d { fs(NM.ds + i*4, 0.0); }
         for i in 0..d { fs(NM.dz + i*4, 0.0); }
         for t in (0..m).rev() {
@@ -1325,7 +1352,7 @@ pub extern "C" fn net_pass(ids_off: u32, n: i32, train: i32, sur_off: u32) -> i3
                 outer(go_(P_W2), NM.dy, NM.hh + fb*4, d, ff, 1.0);
                 for i in 0..ff {
                     let bx = fg(NM.bb + (fb+i)*4);
-                    let ex = (-bx).exp();
+                    let ex = (-(bx as f64)).exp() as f32;
                     let ds = (1.0 + ex*(1.0+bx))/((1.0+ex)*(1.0+ex));
                     fs(NM.da2 + i*4, fg(NM.dhh + i*4) * fg(NM.sb + (fb+i)*4));
                     fs(NM.db2 + i*4, fg(NM.dhh + i*4) * fg(NM.aa + (fb+i)*4) * ds);
@@ -1379,8 +1406,8 @@ pub extern "C" fn net_pass(ids_off: u32, n: i32, train: i32, sur_off: u32) -> i3
             }
             for i in 0..d {
                 let a = fg(NM.qs + (ob+i)*4); let b = fg(NM.ks + (ob+i)*4);
-                let oa = NM.da + i*4; fs(oa, fg(oa) * if a > 0.0 {1.0} else {a.exp()});
-                let ob2 = NM.db + i*4; fs(ob2, fg(ob2) * if b > 0.0 {1.0} else {b.exp()});
+                let oa = NM.da + i*4; fs(oa, fg(oa) * if a > 0.0 {1.0} else {(a as f64).exp() as f32});
+                let ob2 = NM.db + i*4; fs(ob2, fg(ob2) * if b > 0.0 {1.0} else {(b as f64).exp() as f32});
             }
             if NM.use_rope {
                 for i in 0..half {
@@ -1421,7 +1448,36 @@ pub extern "C" fn net_pass(ids_off: u32, n: i32, train: i32, sur_off: u32) -> i3
             for j in NM.poff[i]..len { let x = fg(b + j*4) as f64; gn += x*x; }
         }
         NN_GNORM = gn.sqrt();
-        (ce as f64 * 1e6) as i32
+        ce as f64
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn net_probe(gate_out: u32, top_out: u32, n: i32) -> i32 {
+    unsafe {
+        if !NM.built || n < 3 || n as usize > NM.cap { return -1; }
+        let m = n as usize - 1;
+        for t in 0..m {
+            for e in 0..NM.e {
+                fs(gate_out as usize + (t*NM.e+e)*4, fg(NM.pp + (t*NM.e+e)*4));
+            }
+            for j in 0..3 {
+                let mut bi = 0usize;
+                let mut bv = -1.0f32;
+                for x in 0..NM.v {
+                    let mut taken = false;
+                    for q in 0..j {
+                        if rd32(top_out as usize + (t*3+q)*8) as usize == x { taken = true; break; }
+                    }
+                    let p = fg(NM.pr + (t*NM.v+x)*4);
+                    if !taken && p > bv { bv = p; bi = x; }
+                }
+                let o = top_out as usize + (t*3+j)*8;
+                wr32(o, bi as u32);
+                fs(o+4, bv);
+            }
+        }
+        m as i32
     }
 }
 
@@ -1456,8 +1512,9 @@ pub extern "C" fn net_adamw(lr: f64) -> i32 {
 }
 
 #[no_mangle]
-pub extern "C" fn net_train_window(ids_off: u32, n: i32, lr: f64, accum: i32) -> i32 {
+pub extern "C" fn net_train_window(ids_off: u32, n: i32, lr: f64, accum: i32) -> f64 {
     let ce = net_pass(ids_off, n, 1, 0);
+    if ce < 0.0 { return ce; }
     unsafe {
         NN_TOKENS += (n-1).max(0) as u64;
         NN_MICRO += 1;
@@ -1468,6 +1525,17 @@ pub extern "C" fn net_train_window(ids_off: u32, n: i32, lr: f64, accum: i32) ->
         }
     }
     ce
+}
+
+#[no_mangle]
+pub extern "C" fn net_flush(lr: f64) -> i32 {
+    unsafe {
+        if !NM.built || NN_MICRO == 0 { return 0; }
+        let gn = net_adamw(lr);
+        NN_MICRO = 0;
+        for j in 0..NM.params { fs(NM.gbase + j*4, 0.0); }
+        gn
+    }
 }
 
 #[no_mangle]
@@ -1497,7 +1565,35 @@ pub extern "C" fn net_epoch_done(tr0: f64, va0: f64, tr1: f64, va1: f64, bal: f6
         for j in 0..NM.params { fs(out as usize + j*4, fg(NM.pbase + j*4)); }
         NM.params as i32 }
 }
-#[no_mangle] pub extern "C" fn net_reset() { unsafe { NM.built = false; NN_TRAINED = false; NN_EPOCHS = 0; HIST = Vec::new(); } }
+#[no_mangle]
+pub extern "C" fn net_export_range(start: i32, count: i32, out: u32) -> i32 {
+    unsafe {
+        if !NM.built || start < 0 || count < 0 { return -1; }
+        let start = start as usize; let count = count as usize;
+        if start.saturating_add(count) > NM.params { return -1; }
+        for j in 0..count { fs(out as usize + j*4, fg(NM.pbase + (start+j)*4)); }
+        count as i32
+    }
+}
+#[no_mangle]
+pub extern "C" fn net_grad_export_range(start: i32, count: i32, out: u32) -> i32 {
+    unsafe {
+        if !NM.built || start < 0 || count < 0 { return -1; }
+        let start = start as usize; let count = count as usize;
+        if start.saturating_add(count) > NM.params { return -1; }
+        for j in 0..count { fs(out as usize + j*4, fg(NM.gbase + (start+j)*4)); }
+        count as i32
+    }
+}
+#[no_mangle]
+pub extern "C" fn net_param_set(index: i32, value: f32) -> i32 {
+    unsafe {
+        if !NM.built || index < 0 || index as usize >= NM.params { return -1; }
+        fs(NM.pbase + index as usize*4, value);
+        0
+    }
+}
+#[no_mangle] pub extern "C" fn net_reset() { unsafe { NM.built = false; NN_TRAINED = false; NN_EPOCHS = 0; NN_MICRO = 0; NN_STEPS = 0; NN_TOKENS = 0; HIST = Vec::new(); } }
 
 // ═══════════════ ПРИМИТИВЫ ШИФРОВ ═══════════════
 
@@ -1515,6 +1611,23 @@ fn mk_square(kw: &[u8], n: usize) -> Vec<u8> {
     }
     for &v in alpha.iter() { if seen.len() == n { break; } if !seen.contains(&v) { seen.push(v); } }
     seen.truncate(n); seen
+}
+
+fn mk_square36(kw: &[u8]) -> Vec<u8> {
+    let mut seen = Vec::with_capacity(36);
+    for &c in kw {
+        let upper = c.to_ascii_uppercase();
+        let value = if upper.is_ascii_uppercase() { Some(upper - b'A') }
+                    else if upper.is_ascii_digit() { Some(26 + upper - b'0') }
+                    else { None };
+        if let Some(value) = value {
+            if !seen.contains(&value) { seen.push(value); }
+        }
+    }
+    for value in 0..36u8 {
+        if !seen.contains(&value) { seen.push(value); }
+    }
+    seen
 }
 
 fn pf_prep(s: &[u8]) -> Vec<u8> {
@@ -1800,17 +1913,109 @@ fn next_rgs(a: &mut [u8]) -> bool {
 const SEEDS: &[&[u8]] = &[b"MONARCHY",b"KEYWORD",b"CRYPTO",b"SHADOW",b"LANTERN",b"KEY",
     b"SECRET",b"CIPHER",b"PLAYFAIR",b"EXAMPLE",b"CHARLES",b"WHEATSTONE",b"QUEEN",
     b"VICTORIA",b"MONARCH",b"PYRAMID",b"KINGDOM",b"ANALYSIS",b"SIGNAL",b"HARBOUR",b"FLAG",b"CTF",b"BIFID",b"HILL"];
+const SEEDS_RU: &[&str] = &["СЕКРЕТ","КЛЮЧ","ШИФР","ТАЙНА","КРИПТО","ПАРОЛЬ",
+    "СИГНАЛ","ОТВЕТ","ВОСТОК","МАТРИЦА","МОНАРХИЯ","ФЛАГ","СООБЩЕНИЕ","АНАЛИЗ"];
 const CRIBS: &[&[u8]] = &[b"THEQUICKBROWNFOX",b"THEREISNOTHING",b"THEMESSAGETOYOU",
     b"THISISTHESECRET",b"ATTACKATDAWN",b"INTHEMORNING",b"THECITYISQUIET",b"THEFLAGIS"];
 
+fn seed_words(lang: i32) -> Vec<Vec<u8>> {
+    if lang == 1 {
+        SEEDS_RU.iter().map(|word| word.as_bytes().to_vec()).collect()
+    } else {
+        SEEDS.iter().map(|word| word.to_vec()).collect()
+    }
+}
+fn seed_indices(word: &[u8], lang: i32) -> Vec<u8> {
+    if lang == 1 {
+        utf8_decode(word).iter().filter_map(|&c| {
+            let i = lower_char(c, lang);
+            if i >= 0 { Some(i as u8) } else { None }
+        }).collect()
+    } else {
+        word.iter().filter_map(|&c| if c.is_ascii_uppercase() { Some(c-b'A') } else { None }).collect()
+    }
+}
+
 #[derive(Clone)]
 struct Cand { score: f64, txt: Vec<u8>, name: u32, key: Vec<u8>, kind: u8, kl: i32 }
+
+fn attack_order(ct: &[u8], lang: i32) -> [usize; 8] {
+    let nn = az(lang);
+    let n = ct.len();
+    let mut counts = vec![0u32; nn];
+    for &c in ct { if (c as usize) < nn { counts[c as usize] += 1; } }
+    let mut ranked: Vec<usize> = (0..nn).collect();
+    ranked.sort_by(|&x,&y| counts[y].cmp(&counts[x]));
+    let expected: Vec<usize> = if lang == 1 {
+        "ОЕАИНТСРВЛКМДПУЯЫЬГЗБЧЙХЖШЮЦЩЭФЪ".chars()
+            .map(|c| RU_A.iter().position(|&x| x == c).unwrap_or(0)).collect()
+    } else {
+        b"ETAOINSHRDLUCMFWYPVBGKQJXZ".iter().map(|&c| (c-b'A') as usize).collect()
+    };
+    let rank_distance: usize = ranked.iter().zip(expected.iter())
+        .map(|(&x,&y)| x.abs_diff(y)).sum();
+    let corr = 1.0 - rank_distance as f64 / (nn * nn) as f64 * 2.0;
+    let mut chi = 0f64;
+    for i in 0..nn {
+        let f = if lang == 1 { RUF[i] } else { ENF[i] } / 100.0;
+        let e = f * n as f64;
+        if e > 0.0 { let d = counts[i] as f64 - e; chi += d*d/e; }
+    }
+    chi /= n.max(1) as f64;
+    let mut pairs = vec![0u32; nn*nn];
+    let mut pair_count = 0u32;
+    for i in (0..n.saturating_sub(1)).step_by(2) {
+        let pair = ct[i] as usize * nn + ct[i+1] as usize;
+        if pair < pairs.len() { pairs[pair] += 1; pair_count += 1; }
+    }
+    let pair_ioc = if pair_count > 1 {
+        pairs.iter().map(|&c| c as f64*(c as f64-1.0)).sum::<f64>()
+            / (pair_count as f64*(pair_count-1) as f64)
+    } else { 0.0 };
+    let plain = if lang == 1 { 0.0529 } else { 0.0667 };
+    let random = 1.0 / nn as f64;
+    let max_k = 14usize.min((n/4).max(4));
+    let best_col = (2..=max_k).filter(|&l| n/l >= 16)
+        .map(|l| colioc_b(ct,l,nn)).fold(0.0f64,f64::max);
+    let uniq = counts.iter().filter(|&&c| c > 0).count();
+    let mut repeated_pairs = 0usize;
+    let mut pair_total = 0usize;
+    for i in (0..n.saturating_sub(1)).step_by(2) {
+        pair_total += 1;
+        if ct[i] == ct[i+1] { repeated_pairs += 1; }
+    }
+    let pf = pair_total > 10 && repeated_pairs == 0 && (17..=26).contains(&uniq);
+    let high = ioc_from_counts(&counts,n) > random*1.3;
+    let hill = pair_ioc > 2.3/(nn*nn) as f64 && ioc_from_counts(&counts,n) < random*1.5;
+    let freq_ok = chi < 1.05 && corr > 0.42;
+    let poly = best_col > plain*0.72;
+    let plan: &[usize] = if uniq <= 2 { &[7,1] }
+        else if uniq <= 6 { &[7,2,0] }
+        else if high && freq_ok { &[2,0,1] }
+        else if high { &[0,1,6,3] }
+        else if pf { &[6,0,3,5] }
+        else if hill { &[5,6,0,3] }
+        else if poly { &[3,4,0,6] }
+        else { &[4,3,6,0,2,5,7,1] };
+    let mut order = [0usize; 8];
+    let mut len = 0usize;
+    for &method in plan.iter().chain([0usize,1,2,3,4,5,6,7].iter()) {
+        if !order[..len].contains(&method) { order[len] = method; len += 1; }
+    }
+    order
+}
+
+fn ioc_from_counts(counts: &[u32], n: usize) -> f64 {
+    if n < 2 { return 0.0; }
+    counts.iter().map(|&c| c as f64*(c as f64-1.0)).sum::<f64>()
+        / (n as f64*(n-1) as f64)
+}
 
 struct Atk {
     ct: Vec<u8>, lang: i32, cands: Vec<Cand>, best: Option<Cand>,
     trace: Vec<f64>, names: Vec<u8>, pool: Vec<(f64, Vec<u8>)>,
     iters: u64, restarts: u32, best_score: f64,
-    stage: usize, sub: usize, cursor: usize, done: bool,
+    stage: usize, order: [usize; 8], sub: usize, cursor: usize, done: bool,
 }
 static mut ATK: Option<Atk> = None;
 
@@ -1824,9 +2029,20 @@ unsafe fn push_cand(a: &mut Atk, c: Cand, top: usize) {
     let better = match a.best.as_ref() { Some(b) => c.score > b.score, None => true };
     if better { a.best = Some(c.clone()); }
     if c.score > a.best_score { a.best_score = c.score; }
+    if let Some(existing) = a.cands.iter_mut().find(|x| x.kind == c.kind && x.txt == c.txt) {
+        if c.score > existing.score { *existing = c; }
+        return;
+    }
     a.cands.push(c);
     a.cands.sort_by(|x,y| y.score.partial_cmp(&x.score).unwrap_or(std::cmp::Ordering::Equal));
-    if a.cands.len() > top { a.cands.truncate(top); }
+    let mut kept = [0usize; 9];
+    let cap = top.max(1);
+    a.cands.retain(|candidate| {
+        let kind = candidate.kind as usize;
+        if kind >= kept.len() || kept[kind] >= cap { return false; }
+        kept[kind] += 1;
+        true
+    });
 }
 
 #[no_mangle]
@@ -1834,9 +2050,10 @@ pub extern "C" fn attack_start(ct_off: u32, n: u32, lang: i32) -> i32 {
     unsafe {
         let ct = core::slice::from_raw_parts(cp().add(ct_off as usize), n as usize).to_vec();
         RNG = if n == 0 { 1 } else { n.wrapping_mul(2654435761).wrapping_add(12345) };
+        let order = attack_order(&ct, lang);
         ATK = Some(Atk { ct, lang, cands: Vec::new(), best: None, trace: Vec::new(),
             names: Vec::new(), pool: Vec::new(), iters: 0, restarts: 0, best_score: -1e18,
-            stage: 0, sub: 0, cursor: 0, done: false });
+            stage: 0, order, sub: 0, cursor: 0, done: false });
         0
     }
 }
@@ -1878,6 +2095,79 @@ pub extern "C" fn cand_get(i: i32, out: u32, meta: u32) -> i32 {
 }
 
 #[no_mangle]
+pub extern "C" fn cand_key(i: i32, out: u32, cap: i32) -> i32 {
+    unsafe {
+        if cap < 0 { return -1; }
+        let a = match ATK.as_ref() { Some(x) => x, None => return -1 };
+        let c = match a.cands.get(i as usize) { Some(x) => x, None => return -1 };
+        let n = c.key.len().min(cap as usize);
+        for j in 0..n { wr8(out as usize + j, c.key[j]); }
+        n as i32
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn cand_batch(out: u32, capacity: i32) -> i32 {
+    unsafe {
+        if capacity < 8 { return -1; }
+        let a = match ATK.as_ref() { Some(x) => x, None => return -1 };
+        let mut selected = Vec::with_capacity(24);
+        let mut per_kind = [0usize; 9];
+        for (i, c) in a.cands.iter().enumerate() {
+            let kind = c.kind as usize;
+            if kind < per_kind.len() && per_kind[kind] < 2 {
+                selected.push(i);
+                per_kind[kind] += 1;
+            }
+        }
+        selected.truncate(24);
+        for i in 0..a.cands.len() {
+            if selected.len() == 24 { break; }
+            if !selected.contains(&i) { selected.push(i); }
+        }
+        selected.sort_by(|&x, &y| {
+            a.cands[y].score.partial_cmp(&a.cands[x].score)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        let count = selected.len();
+        let mut total = 8usize.saturating_add(count.saturating_mul(40));
+        for &i in selected.iter() {
+            let c = &a.cands[i];
+            let name_start = (c.name as usize).min(a.names.len());
+            let name_len = a.names[name_start..].iter().position(|&b| b == 0)
+                .unwrap_or(a.names.len() - name_start);
+            total = total.saturating_add(c.txt.len()).saturating_add(c.key.len()).saturating_add(name_len);
+        }
+        if total > capacity as usize { return -1; }
+        let base = out as usize;
+        wr32(base, count as u32);
+        wr32(base + 4, total as u32);
+        let mut data = base + 8 + count * 40;
+        for (row_index, &candidate_index) in selected.iter().enumerate() {
+            let c = &a.cands[candidate_index];
+            let row = base + 8 + row_index * 40;
+            let text_off = data;
+            for (j, &b) in c.txt.iter().enumerate() { wr8(data + j, b); }
+            data += c.txt.len();
+            let key_off = data;
+            for (j, &b) in c.key.iter().enumerate() { wr8(data + j, b); }
+            data += c.key.len();
+            let name_start = (c.name as usize).min(a.names.len());
+            let name_len = a.names[name_start..].iter().position(|&b| b == 0)
+                .unwrap_or(a.names.len() - name_start);
+            let name_off = data;
+            for j in 0..name_len { wr8(data + j, a.names[name_start + j]); }
+            data += name_len;
+            wr32(row, (text_off - base) as u32); wr32(row + 4, c.txt.len() as u32);
+            wr32(row + 8, (key_off - base) as u32); wr32(row + 12, c.key.len() as u32);
+            wr32(row + 16, (name_off - base) as u32); wr32(row + 20, name_len as u32);
+            wr64(row + 24, c.score); wr32(row + 32, 0); wr32(row + 36, 0);
+        }
+        count as i32
+    }
+}
+
+#[no_mangle]
 pub extern "C" fn best_txt(out: u32, meta: u32) -> i32 {
     unsafe {
         let a = match ATK.as_ref() { Some(x) => x, None => return -1 };
@@ -1897,8 +2187,8 @@ pub extern "C" fn best_txt(out: u32, meta: u32) -> i32 {
 }
 
 #[no_mangle]
-pub extern "C" fn verdict(ptr: u32, n: u32, lang: i32, cov_thr: f64, long_thr: f64,
-                          aw_thr: f64, ngate_thr: f64, nw: f64, wq: f64,
+pub extern "C" fn verdict(ptr: u32, n: u32, lang: i32, nn_pct: f64, nn_ready: i32,
+                          cov_thr: f64, long_thr: f64, aw_thr: f64, ngate_thr: f64, nw: f64, wq: f64,
                           is_pf: i32, pfkey_len: i32, out: u32) -> i32 {
     unsafe {
         let b = core::slice::from_raw_parts(cp().add(ptr as usize), n as usize);
@@ -1912,14 +2202,9 @@ pub extern "C" fn verdict(ptr: u32, n: u32, lang: i32, cov_thr: f64, long_thr: f
         let need = (n as usize/18).max(3) as f64;
         let g_dict = cov >= cov_thr && long >= long_thr && words >= need && gap <= 8.0;
         let g_tri = tn >= aw_thr;
-        let ready = net_gate_ready(lang) != 0;
-        let mut pct = 0.0;
-        let mut g_nn = true;
-        if ready {
-            let ce = tavg_buf(b, lang);
-            pct = net_pct(ce, lang);
-            g_nn = pct >= ngate_thr;
-        }
+        let ready = nn_ready != 0;
+        let pct = if ready { nn_pct } else { 0.0 };
+        let g_nn = !ready || pct >= ngate_thr;
         let g_pf = if is_pf != 0 { pfkey_len > 0 } else { true };
         let solved = g_dict && g_tri && g_nn && g_pf;
         let base = (1.0-wq)*clamp01(cov/0.95) + wq*qn;
@@ -1938,6 +2223,153 @@ pub extern "C" fn verdict(ptr: u32, n: u32, lang: i32, cov_thr: f64, long_thr: f
         wr64(o+72, if g_pf {1.0} else {0.0}); wr64(o+80, if solved {1.0} else {0.0});
         wr64(o+88, pct); wr64(o+96, if ready {1.0} else {0.0});
         if solved {1} else {0}
+    }
+}
+
+unsafe fn net_candidate_features(text: &[u8], ptr: usize, lang: i32, out: usize) {
+    let n = text.len();
+    let nn = az(lang);
+    if n < 8 {
+        for i in 0..16 { fs(out + i * 4, 0.0); }
+        return;
+    }
+
+    let mut counts = [0u32; 32];
+    for &c in text { if (c as usize) < nn { counts[c as usize] += 1; } }
+    let letter_counts = counts;
+    let mut ioc_sum = 0.0;
+    let mut entropy = 0.0;
+    let mut chi_sq = 0.0;
+    for i in 0..nn {
+        let c = counts[i] as f64;
+        ioc_sum += c * (c - 1.0);
+        if c > 0.0 { let p = c / n as f64; entropy -= p * p.log2(); }
+        let f = if lang == 1 { RUF[i] } else { ENF[i] } / 100.0;
+        let expected = f * n as f64;
+        if expected > 0.0 { let d = c - expected; chi_sq += d * d / expected; }
+    }
+    let ic = ioc_sum / (n as f64 * (n - 1) as f64);
+    chi_sq /= n as f64;
+    let mut best_col_ioc = 0.0f64;
+    for period in 2..=12usize.min((n >> 2).max(2)) {
+        for col in 0..period {
+            counts.fill(0);
+            let mut k = 0u32;
+            let mut j = col;
+            while j < n {
+                let c = text[j] as usize;
+                if c < nn { counts[c] += 1; }
+                k += 1; j += period;
+            }
+            if k > 1 {
+                let mut sum = 0.0;
+                for &c in counts.iter().take(nn) { let c = c as f64; sum += c * (c - 1.0); }
+                best_col_ioc = best_col_ioc.max(sum / (k as f64 * (k - 1) as f64));
+            }
+        }
+    }
+    let den = ((n as f64 - 1.0) * ic) - 0.0385 * n as f64 + 0.0655;
+    let friedman = (if den.abs() < 1e-9 { 1.0 } else { 0.0265 * n as f64 / den })
+        .max(1.0).min(24.0);
+    let tri_score = score(ptr as i32, n as i32, lang);
+    let normalized_score = nscore(tri_score);
+    let confidence = confc(tri_score, 0.7, n as i32);
+    let max_word = mlen(ptr as i32, 0, n as i32, lang) as f64;
+    let (cover_dp, pick) = dp_table(text, lang);
+    let mut segments = 0usize;
+    let mut pos = 0usize;
+    while pos < n {
+        let len = pick[pos] as usize;
+        if len > 0 { segments += 1; pos += len; } else { pos += 1; }
+    }
+    let probes = 12usize.min((n - 3).max(1));
+    let mut hits = 0usize;
+    for i in 0..probes {
+        let start = (i * 7) % (n - 3).max(1);
+        if findw((ptr + start) as i32, 6.min((n - start) as i32), lang) >= 0 { hits += 1; }
+    }
+    let mut expected_order: Vec<usize> = if lang == 1 {
+        "ОЕАИНТСРВЛКМДПУЯЫЬГЗБЧЙХЖШЮЦЩЭФЪ".chars()
+            .map(|c| RU_A.iter().position(|&a| a == c).unwrap_or(0)).collect()
+    } else {
+        b"ETAOINSHRDLUCMFWYPVBGKQJXZ".iter()
+            .map(|&c| EN_A.iter().position(|&a| a == c).unwrap_or(0)).collect()
+    };
+    expected_order.truncate(nn);
+    let mut rank: Vec<usize> = (0..nn).collect();
+    rank.sort_by(|&a, &b| letter_counts[b].cmp(&letter_counts[a]).then_with(|| a.cmp(&b)));
+    let mut rank_error = 0usize;
+    for i in 0..nn { rank_error += rank[i].abs_diff(expected_order[i]); }
+    let mut pair_counts = [0u32; 32 * 32];
+    let mut pair_n = 0usize;
+    for j in (0..n.saturating_sub(1)).step_by(2) {
+        let key = text[j] as usize * nn + text[j + 1] as usize;
+        if key < pair_counts.len() { pair_counts[key] += 1; }
+        pair_n += 1;
+    }
+    let mut pair_sum = 0.0;
+    for &c in pair_counts.iter() { let c = c as f64; pair_sum += c * (c - 1.0); }
+    let pair_ioc = if pair_n > 1 { pair_sum / (pair_n as f64 * (pair_n - 1) as f64) } else { 0.0 };
+    let unique = letter_counts.iter().take(nn).filter(|&&c| c > 0).count();
+    let plain_ioc = if lang == 1 { 0.0529 } else { 0.0667 };
+    let values = [
+        clamp01(ic / plain_ioc), clamp01(1.0 - chi_sq / 3.0),
+        clamp01(entropy / (nn as f64).log2()), clamp01(best_col_ioc / plain_ioc),
+        clamp01(friedman / 24.0), clamp01(normalized_score), clamp01(confidence / 100.0),
+        clamp01(cover_dp[0] / n as f64), clamp01(max_word / 12.0),
+        clamp01(segments as f64 / (n as f64 / 6.0).max(1.0)),
+        hits as f64 / probes as f64, clamp01(pair_ioc * (nn * nn) as f64 / 6.0),
+        unique as f64 / nn as f64,
+        clamp01(1.0 - rank_error as f64 / (nn * nn) as f64 * 2.0),
+        (n as f64).ln() / 8.0, if lang == 1 { 1.0 } else { 0.0 },
+    ];
+    for i in 0..16 { fs(out + i * 4, values[i] as f32); }
+}
+
+#[no_mangle]
+pub extern "C" fn cand_eval_batch(candidates: u32, ids: u32, lengths: u32, count: i32, lang: i32,
+    nn_enabled: i32, gate_enabled: i32, cov_thr: f64, long_thr: f64, aw_thr: f64,
+    ngate_thr: f64, nw: f64, wq: f64, rope: i32, ffn: i32, sparse: i32, feat: i32,
+    ema: i32, lam: f64, bal: f64, zl: f64, clip: f64, wd: f64, out: u32) -> i32 {
+    unsafe {
+        if count < 0 || count > 24 || rd32(candidates as usize) != count as u32 { return -1; }
+        let total = rd32(candidates as usize + 4) as usize;
+        let base = candidates as usize;
+        let result = out as usize;
+        let stride = 400usize;
+        if nn_enabled != 0 && NM.built {
+            net_cfg(rope, ffn, sparse, feat, ema, lam, bal, zl, clip, wd);
+        }
+        for i in 0..count as usize {
+            let record = base + 8 + i * 40;
+            let text_rel = rd32(record) as usize;
+            let text_len = rd32(record + 4) as usize;
+            let is_pf = rd32(record + 32) as i32;
+            let pfkey_len = rd32(record + 36) as i32;
+            if text_rel.saturating_add(text_len) > total { return -2; }
+            let text_ptr = base + text_rel;
+            let text = core::slice::from_raw_parts(cp().add(text_ptr), text_len);
+            let id_len = rd32(lengths as usize + i * 4) as usize;
+            let mut ce = -1.0;
+            let mut pct = 0.0;
+            let active = nn_enabled != 0 && NM.built && id_len >= 4;
+            let row_out = result + i * stride;
+            let sur_out = row_out + 120;
+            if active {
+                if id_len > 68 { return -3; }
+                if NM.use_feat { net_candidate_features(text, text_ptr, lang, NM.feat); }
+                ce = net_pass(ids + (i * 68 * 4) as u32, id_len as i32, 0, sur_out as u32);
+                if ce < 0.0 { return -4; }
+                pct = net_pct(ce, lang);
+            }
+            let ready = active && gate_enabled != 0;
+            verdict(text_ptr as u32, text_len as u32, lang,
+                if ready { pct } else { 0.0 }, if ready { 1 } else { 0 },
+                cov_thr, long_thr, aw_thr, ngate_thr, nw, wq, is_pf, pfkey_len, row_out as u32);
+            wr64(row_out + 104, ce);
+            wr64(row_out + 112, pct);
+        }
+        count
     }
 }
 
@@ -1967,6 +2399,14 @@ unsafe fn stage_shift(a: &mut Atk, top: usize) {
             push_cand(a, Cand{score:sc,txt:t,name:nm,key:vec![k],kind:1,kl:1}, top);
         }
     }
+    let reversed: Vec<u8> = ct.iter().rev().copied().collect();
+    let nm = name_id(a, "Реверс");
+    let sc = qsum_buf(&reversed,a.lang);
+    push_cand(a, Cand{score:sc,txt:reversed.clone(),name:nm,key:Vec::new(),kind:1,kl:0},top);
+    let reversed_atbash: Vec<u8> = reversed.iter().map(|&c| (nn-1) as u8-c).collect();
+    let nm = name_id(a, "Реверс+Атбаш");
+    let sc = qsum_buf(&reversed_atbash,a.lang);
+    push_cand(a, Cand{score:sc,txt:reversed_atbash,name:nm,key:Vec::new(),kind:1,kl:0},top);
 }
 
 unsafe fn stage_trans(a: &mut Atk, budget: u64, dbl: usize, top: usize) -> bool {
@@ -2009,8 +2449,14 @@ unsafe fn stage_trans(a: &mut Atk, budget: u64, dbl: usize, top: usize) -> bool 
             if !next_rgs(&mut pat) { break; }
         }
     }
+    for word in seed_words(a.lang) {
+        let key = seed_indices(&word,a.lang);
+        if key.len() < 2 || key.len() > 10 { continue; }
+        col_b(&ct,&key,1,&mut buf);
+        emit!(&format!("Колонная · ключ {}", String::from_utf8_lossy(&word)), key.clone(), key.len() as i32);
+    }
     if dbl > 0 {
-        let seeds: Vec<Cand> = a.cands.iter().take(dbl).cloned().collect();
+        let seeds: Vec<Cand> = a.cands.iter().filter(|c| c.kind == 2).take(dbl).cloned().collect();
         let mut b2 = vec![0u8; n];
         for s in seeds {
             for r in 2..=12usize {
@@ -2066,9 +2512,13 @@ unsafe fn stage_poly(a: &mut Atk, budget: u64, maxk: usize, top: usize) -> bool 
     pers.sort_by(|&x,&y| colioc_b(&ct,y,nn).partial_cmp(&colioc_b(&ct,x,nn)).unwrap_or(std::cmp::Ordering::Equal));
     let mut ops = 0u64;
     let mut buf = vec![0u8; n];
-    let modes = [0i32,1,2,3,6,8];
+    let modes = [0i32,1,2,3,6];
+    let mut task = 0usize;
     for &l in pers.iter().take(9) {
         for &mode in modes.iter() {
+            let current = task;
+            task += 1;
+            if current < a.cursor { continue; }
             let ll = if mode==8 {1} else {l};
             let opts = if mode==6 {10} else {nn};
             let mut key = vec![0u8; ll];
@@ -2101,7 +2551,7 @@ unsafe fn stage_poly(a: &mut Atk, budget: u64, maxk: usize, top: usize) -> bool 
                         poly_b(&ct,&key,mode,1,nn as u8,0,&mut buf);
                         let s = qsum_buf(&buf,a.lang);
                         if s > bs + 1e-9 { bs = s; bk = k as u8; imp = true; }
-                        ops += 1; if ops >= budget { return false; }
+                        ops += 1;
                     }
                     key[j] = bk; cur = bs;
                 }
@@ -2111,44 +2561,74 @@ unsafe fn stage_poly(a: &mut Atk, budget: u64, maxk: usize, top: usize) -> bool 
             let sc = qsum_buf(&buf,a.lang);
             let nm = name_id(a, &format!("Полиалф m{} · L{}", mode, ll));
             push_cand(a, Cand{score:sc,txt:buf.clone(),name:nm,key:key.clone(),kind:3,kl:ll as i32}, top);
-        }
-        for ll in 1..=8usize {
-            let mut key = vec![0u8; ll];
-            for j in 0..ll {
-                let mut bs = -1e18; let mut bk = 0u8;
-                for k in 0..nn {
-                    key[j] = k as u8;
-                    poly_b(&ct,&key,7,1,nn as u8,1,&mut buf);
-                    let mut s = 0f64; let mut i = j;
-                    while i < n { s += lp[buf[i] as usize]; i += ll; }
-                    if s > bs { bs = s; bk = k as u8; }
-                }
-                key[j] = bk;
-            }
-            poly_b(&ct,&key,7,1,nn as u8,1,&mut buf);
-            let mut cur = qsum_buf(&buf,a.lang);
-            for _ in 0..4 {
-                let mut imp = false;
-                for j in 0..ll {
-                    let old = key[j]; let mut bk = old; let mut bs = cur;
-                    for k in 0..nn {
-                        if k as u8 == old { continue; }
-                        key[j] = k as u8;
-                        poly_b(&ct,&key,7,1,nn as u8,1,&mut buf);
-                        let s = qsum_buf(&buf,a.lang);
-                        if s > bs + 1e-9 { bs = s; bk = k as u8; imp = true; }
-                        ops += 1; if ops >= budget { return false; }
-                    }
-                    key[j] = bk; cur = bs;
-                }
-                if !imp { break; }
-            }
-            poly_b(&ct,&key,7,1,nn as u8,1,&mut buf);
-            let sc = qsum_buf(&buf,a.lang);
-            let nm = name_id(a, &format!("Прогрессивный · L{}", ll));
-            push_cand(a, Cand{score:sc,txt:buf.clone(),name:nm,key:key.clone(),kind:3,kl:ll as i32}, top);
+            if ops >= budget { a.cursor = task; return false; }
         }
     }
+    let current = task;
+    task += 1;
+    if current >= a.cursor {
+        let key = vec![0u8; 1];
+        poly_b(&ct,&key,8,1,nn as u8,0,&mut buf);
+        let sc = qsum_buf(&buf,a.lang);
+        let nm = name_id(a, "Тритемиус");
+        push_cand(a, Cand{score:sc,txt:buf.clone(),name:nm,key,kind:3,kl:1}, top);
+        if ops >= budget { a.cursor = task; return false; }
+    }
+    for ll in 1..=8usize.min(maxk) {
+        let current = task;
+        task += 1;
+        if current < a.cursor { continue; }
+        let mut key = vec![0u8; ll];
+        for j in 0..ll {
+            let mut bs = -1e18; let mut bk = 0u8;
+            for k in 0..nn {
+                key[j] = k as u8;
+                poly_b(&ct,&key,7,1,nn as u8,1,&mut buf);
+                let mut s = 0f64; let mut i = j;
+                while i < n { s += lp[buf[i] as usize]; i += ll; }
+                if s > bs { bs = s; bk = k as u8; }
+            }
+            key[j] = bk;
+        }
+        poly_b(&ct,&key,7,1,nn as u8,1,&mut buf);
+        let mut cur = qsum_buf(&buf,a.lang);
+        for _ in 0..4 {
+            let mut imp = false;
+            for j in 0..ll {
+                let old = key[j]; let mut bk = old; let mut bs = cur;
+                for k in 0..nn {
+                    if k as u8 == old { continue; }
+                    key[j] = k as u8;
+                    poly_b(&ct,&key,7,1,nn as u8,1,&mut buf);
+                    let s = qsum_buf(&buf,a.lang);
+                    if s > bs + 1e-9 { bs = s; bk = k as u8; imp = true; }
+                    ops += 1;
+                }
+                key[j] = bk; cur = bs;
+            }
+            if !imp { break; }
+        }
+        poly_b(&ct,&key,7,1,nn as u8,1,&mut buf);
+        let sc = qsum_buf(&buf,a.lang);
+        let nm = name_id(a, &format!("Прогрессивный · L{}", ll));
+        push_cand(a, Cand{score:sc,txt:buf.clone(),name:nm,key:key.clone(),kind:3,kl:ll as i32}, top);
+        if ops >= budget { a.cursor = task; return false; }
+    }
+    for kw in seed_words(a.lang) {
+        let current = task;
+        task += 1;
+        if current < a.cursor { continue; }
+        let key = key_alpha(&seed_indices(&kw,a.lang), nn);
+        for &mode in [0i32,1,2,3,6,7].iter() {
+            poly_b(&ct,&key,mode,1,nn as u8,if mode==7 {1} else {0},&mut buf);
+            let sc = qsum_buf(&buf,a.lang);
+            let nm = name_id(a, &format!("Полиалф m{} · ключ {}", mode, String::from_utf8_lossy(&kw)));
+            push_cand(a, Cand{score:sc,txt:buf.clone(),name:nm,key:key.clone(),kind:3,kl:key.len() as i32}, top);
+        }
+        ops += 1;
+        if ops >= budget { a.cursor = task; return false; }
+    }
+    a.cursor = 0;
     true
 }
 
@@ -2159,55 +2639,38 @@ unsafe fn stage_auto(a: &mut Atk, budget: u64, top: usize) -> bool {
     let maxm = (n/8).min(12).max(2);
     let mut ops = 0u64;
     for m in 1..=maxm {
+        if m < a.cursor { continue; }
         let mut base = vec![0u8; n];
         for i in m..n { base[i] = imod(ct[i] as i32 - ct[i-m] as i32, nn as i32) as u8; }
-        if m <= 3 {
-            let total = (nn as u32).pow(m as u32) as usize;
-            let mut best = -1e18; let mut bk = vec![0u8; m];
-            let mut key = vec![0u8; m];
-            let mut o = base.clone();
-            for idx in 0..total {
-                let mut t = idx;
-                for j in 0..m { key[j] = (t % nn) as u8; t /= nn; }
-                for j in 0..m { o[j] = imod(ct[j] as i32 - key[j] as i32, nn as i32) as u8; }
-                let s = qsum_buf(&o, a.lang);
-                if s > best { best = s; bk = key.clone(); }
-                ops += 1; if ops >= budget { return false; }
+        let mut key = vec![0u8; m];
+        let mut o = base.clone();
+        for j in 0..m {
+            let mut bs = -1e18; let mut bb = 0u8;
+            for k in 0..nn {
+                o[j] = imod(ct[j] as i32 - k as i32, nn as i32) as u8;
+                let mut s = 0f64; for &x in o.iter() { s += lp[x as usize]; }
+                if s > bs { bs = s; bb = k as u8; }
             }
-            for j in 0..m { o[j] = imod(ct[j] as i32 - bk[j] as i32, nn as i32) as u8; }
-            let nm = name_id(a, &format!("Автоключ ШТ · m{}", m));
-            push_cand(a, Cand{score:best,txt:o,name:nm,key:bk,kind:4,kl:m as i32}, top);
-        } else {
-            let mut key = vec![0u8; m];
-            let mut o = base.clone();
-            for j in 0..m {
-                let mut bs = -1e18; let mut bb = 0u8;
-                for k in 0..nn {
-                    o[j] = imod(ct[j] as i32 - k as i32, nn as i32) as u8;
-                    let mut s = 0f64; for &x in o.iter() { s += lp[x as usize]; }
-                    if s > bs { bs = s; bb = k as u8; }
-                }
-                key[j] = bb; o[j] = imod(ct[j] as i32 - bb as i32, nn as i32) as u8;
-            }
-            let mut cur = qsum_buf(&o, a.lang);
-            for _ in 0..4 {
-                let mut imp = false;
-                for j in 0..m {
-                    let old = key[j]; let mut bb = old; let mut bs = cur;
-                    for k in 0..nn {
-                        if k as u8 == old { continue; }
-                        o[j] = imod(ct[j] as i32 - k as i32, nn as i32) as u8;
-                        let s = qsum_buf(&o, a.lang);
-                        if s > bs + 1e-9 { bs = s; bb = k as u8; imp = true; }
-                        ops += 1; if ops >= budget { return false; }
-                    }
-                    key[j] = bb; o[j] = imod(ct[j] as i32 - bb as i32, nn as i32) as u8; cur = bs;
-                }
-                if !imp { break; }
-            }
-            let nm = name_id(a, &format!("Автоключ ШТ · m{}", m));
-            push_cand(a, Cand{score:cur,txt:o.clone(),name:nm,key,kind:4,kl:m as i32}, top);
+            key[j] = bb; o[j] = imod(ct[j] as i32 - bb as i32, nn as i32) as u8;
         }
+        let mut cur = qsum_buf(&o, a.lang);
+        for _ in 0..4 {
+            let mut imp = false;
+            for j in 0..m {
+                let old = key[j]; let mut bb = old; let mut bs = cur;
+                for k in 0..nn {
+                    if k as u8 == old { continue; }
+                    o[j] = imod(ct[j] as i32 - k as i32, nn as i32) as u8;
+                    let s = qsum_buf(&o, a.lang);
+                    if s > bs + 1e-9 { bs = s; bb = k as u8; imp = true; }
+                    ops += 1;
+                }
+                key[j] = bb; o[j] = imod(ct[j] as i32 - bb as i32, nn as i32) as u8; cur = bs;
+            }
+            if !imp { break; }
+        }
+        let nm = name_id(a, &format!("Автоключ ШТ · m{}", m));
+        push_cand(a, Cand{score:cur,txt:o.clone(),name:nm,key,kind:4,kl:m as i32}, top);
         let mut idxs: Vec<Vec<usize>> = Vec::new();
         let mut chains: Vec<Vec<i32>> = Vec::new();
         for j in 0..m {
@@ -2242,7 +2705,7 @@ unsafe fn stage_auto(a: &mut Atk, budget: u64, top: usize) -> bool {
                     key[j] = k as u8; fill(&key, &mut o);
                     let s = qsum_buf(&o, a.lang);
                     if s > bs + 1e-9 { bs = s; bb = k as u8; imp = true; }
-                    ops += 1; if ops >= budget { return false; }
+                    ops += 1;
                 }
                 key[j] = bb; cur = bs;
             }
@@ -2252,7 +2715,21 @@ unsafe fn stage_auto(a: &mut Atk, budget: u64, top: usize) -> bool {
         let bonus = tnorm_buf(&o, a.lang)*40.0;
         let nm = name_id(a, &format!("Автоключ ОТ · m{}", m));
         push_cand(a, Cand{score:cur+bonus,txt:o.clone(),name:nm,key,kind:4,kl:m as i32}, top);
+        a.cursor = m + 1;
+        if ops >= budget { return false; }
     }
+    for word in seed_words(a.lang) {
+        let key = seed_indices(&word,a.lang);
+        for mode in [4i32,5] {
+            let mut out = vec![0u8; n];
+            poly_b(&ct,&key,mode,1,nn as u8,0,&mut out);
+            let score = qsum_buf(&out,a.lang);
+            let mode_name = if mode == 4 { "ОТ" } else { "ШТ" };
+            let name = name_id(a, &format!("Автоключ {} · ключ {}", mode_name, String::from_utf8_lossy(&word)));
+            push_cand(a, Cand{score,txt:out,name,key:key.clone(),kind:4,kl:key.len() as i32}, top);
+        }
+    }
+    a.cursor = 0;
     true
 }
 
@@ -2284,14 +2761,15 @@ unsafe fn stage_hill(a: &mut Atk, top: usize) {
 unsafe fn dig_score(out: &[u8], letters: &mut [u8], wb: f64) -> f64 {
     let n = out.len();
     for i in 0..n { letters[i] = pf2en(out[i]); }
-    let q = qsum_buf(letters, 0)/((n-3).max(1) as f64);
+    let q_count = (n-3).max(1) as f64;
+    let q = qsum_buf(letters, 0)/q_count;
     let mut bg = 0f64; let mut cnt = 0f64;
     for i in 0..n.saturating_sub(1) {
         let a = out[i] as usize; let b = out[i+1] as usize;
         if a < 25 && b < 25 { bg += fg(TBL_TEN + (a*26+b)*4) as f64; cnt += 1.0; }
     }
     let bv = if cnt > 0.0 { bg/cnt } else { -12.0 };
-    (1.0-wb)*q + wb*bv
+    ((1.0-wb)*q + wb*bv)*q_count
 }
 
 unsafe fn stage_dig(a: &mut Atk, budget: u64, sqn: usize, maxk: usize, wb: f64, top: usize) -> bool {
@@ -2346,15 +2824,16 @@ unsafe fn stage_dig(a: &mut Atk, budget: u64, sqn: usize, maxk: usize, wb: f64, 
             ops += 1; if ops >= budget { return false; }
         }
     }
-    let bestclone = a.best.clone();
+    let bestclone = a.cands.iter().find(|c| c.kind == 6).cloned();
     if let Some(b) = bestclone {
         if b.kind == 6 && b.key.len() == 25 {
             let mut sq = b.key.clone();
             pf_trans(&ct_pf,&sq,-1,&mut out);
             let mut cur = dig_score(&out,&mut letters,wb);
-            let mut temp = 0.5f64;
+            let score_scale = (n-3).max(1) as f64;
+            let mut temp = 0.5f64*score_scale;
             let steps = (sqn*45).max(2200);
-            let ratio = (0.015f64/0.5).powf(1.0/steps as f64);
+            let ratio = ((0.015f64*score_scale)/temp).powf(1.0/steps as f64);
             for _ in 0..steps {
                 temp *= ratio;
                 let x = rndn(25) as usize; let y = rndn(25) as usize;
@@ -2420,6 +2899,54 @@ unsafe fn stage_frac(a: &mut Atk, top: usize) {
             }
         }
     }
+    if a.lang == 0 {
+        let symbols5 = [0u8,3,5,6,23];
+        if uniq.len() <= symbols5.len() && uniq.iter().all(|c| symbols5.contains(c)) {
+            let normalized: Vec<u8> = ct.iter().map(|c| symbols5.iter().position(|x| x == c).unwrap_or(0) as u8).collect();
+            let mut squares = vec![mk_square(b"",25)];
+            for kw in SEEDS { squares.push(mk_square(kw,25)); }
+            for width in [1usize,2,3,4,5,6,7,8,9,10,12] {
+                let mut transposed = vec![0u8; n];
+                if width == 1 { transposed.copy_from_slice(&normalized); }
+                else { scyt_b(&normalized,width,1,&mut transposed); }
+                for square in squares.iter() {
+                    let mut plain = Vec::with_capacity(n/2);
+                    for pair in transposed.chunks_exact(2) {
+                        plain.push(pf2en(square[(pair[0] as usize)*5+pair[1] as usize]));
+                    }
+                    if !plain.is_empty() {
+                        let score = qsum_buf(&plain,0);
+                        let name = name_id(a, &format!("ADFGX · {}", width));
+                        push_cand(a, Cand{score,txt:plain,name,key:square.clone(),kind:8,kl:width as i32}, top);
+                    }
+                }
+            }
+        }
+
+        let symbols6 = [0u8,3,5,6,21,23];
+        if uniq.len() <= symbols6.len() && uniq.iter().all(|c| symbols6.contains(c)) {
+            let normalized: Vec<u8> = ct.iter().map(|c| symbols6.iter().position(|x| x == c).unwrap_or(0) as u8).collect();
+            let mut squares = vec![mk_square36(b"")];
+            for kw in SEEDS { squares.push(mk_square36(kw)); }
+            for width in 1..=8usize {
+                let mut transposed = vec![0u8; n];
+                if width == 1 { transposed.copy_from_slice(&normalized); }
+                else { scyt_b(&normalized,width,1,&mut transposed); }
+                for square in squares.iter() {
+                    let mut plain = Vec::with_capacity(n/2);
+                    for pair in transposed.chunks_exact(2) {
+                        let value = square[(pair[0] as usize)*6+pair[1] as usize];
+                        if value < 26 { plain.push(value); }
+                    }
+                    if !plain.is_empty() {
+                        let score = qsum_buf(&plain,0);
+                        let name = name_id(a, &format!("ADFGVX · {}", width));
+                        push_cand(a, Cand{score,txt:plain,name,key:square.clone(),kind:8,kl:width as i32}, top);
+                    }
+                }
+            }
+        }
+    }
 }
 
 unsafe fn stage_sub(a: &mut Atk, budget: u64, rest: usize, steps: usize, temp0: f64,
@@ -2440,12 +2967,10 @@ unsafe fn stage_sub(a: &mut Atk, budget: u64, rest: usize, steps: usize, temp0: 
         for i in 0..nn { seed[rank[i]] = ord[i % ord.len()]; }
         let t = dec_sub(&ct,&seed);
         a.pool.push((qsum_buf(&t,a.lang), seed));
-        if a.lang == 0 {
-            for kw in SEEDS {
-                let ka = key_alpha(kw, nn);
-                let t2 = dec_sub(&ct,&ka);
-                a.pool.push((qsum_buf(&t2,a.lang), ka));
-            }
+        for word in seed_words(a.lang) {
+            let ka = key_alpha(&seed_indices(&word,a.lang), nn);
+            let t2 = dec_sub(&ct,&ka);
+            a.pool.push((qsum_buf(&t2,a.lang), ka));
         }
     }
     let mut ops = 0u64;
@@ -2517,16 +3042,16 @@ pub extern "C" fn attack_tick(budget: f64, rest: i32, steps: i32, temp: f64, dic
         if a.done { return 1; }
         let bud = budget as u64;
         let top = top as usize;
-        let stage = a.stage;
+        let stage = a.order[a.stage];
         let ok = match stage {
-            0 => { stage_shift(a, top); true }
-            1 => stage_trans(a, bud, dbl as usize, top),
-            2 => stage_poly(a, bud, maxk as usize, top),
-            3 => stage_auto(a, bud, top),
-            4 => { stage_hill(a, top); true }
-            5 => stage_dig(a, bud, sqn as usize, 12, wb, top),
-            6 => { stage_frac(a, top); true }
-            7 => stage_sub(a, bud, rest as usize, steps as usize, temp, dic, polish as usize, top),
+            0 => stage_sub(a, bud, rest as usize, steps as usize, temp, dic, polish as usize, top),
+            1 => { stage_shift(a, top); true }
+            2 => stage_trans(a, bud, dbl as usize, top),
+            3 => stage_poly(a, bud, maxk as usize, top),
+            4 => stage_auto(a, bud, top),
+            5 => { stage_hill(a, top); true }
+            6 => stage_dig(a, bud, sqn as usize, 12, wb, top),
+            7 => { stage_frac(a, top); true }
             _ => true,
         };
         if ok {
