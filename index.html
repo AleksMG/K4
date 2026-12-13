@@ -279,7 +279,7 @@ label.lb{display:block;font-size:8.5px;letter-spacing:.11em;text-transform:upper
       <div class="sl"><div class="r"><span>Порог «раскрыто»</span><b id="l_pass">72</b></div><input type="range" id="s_pass" min="40" max="95" value="72"></div>
       <div class="sl"><div class="r"><span>Порог покрытия словарём</span><b id="l_cov">75%</b></div><input type="range" id="s_cov" min="30" max="95" value="75"></div>
       <div class="sl"><div class="r"><span>Мин. доля длинных слов</span><b id="l_long">50%</b></div><input type="range" id="s_long" min="15" max="80" value="50"></div>
-      <div class="sl"><div class="r"><span>Порог осознанности (3-гр)</span><b id="l_aw">45%</b></div><input type="range" id="s_aw" min="10" max="80" value="45"></div>
+      <div class="sl"><div class="r"><span>Порог языковой правдоподобности (3-гр)</span><b id="l_aw">45%</b></div><input type="range" id="s_aw" min="10" max="80" value="45"></div>
       <div class="sl"><div class="r"><span>Порог снятия слоя</span><b id="l_peel">26</b></div><input type="range" id="s_peel" min="10" max="70" value="26"></div>
       <div class="sl"><div class="r"><span>Рестарты отжига</span><b id="l_rest">12</b></div><input type="range" id="s_rest" min="2" max="40" value="12"></div>
       <div class="sl"><div class="r"><span>Шагов на рестарт</span><b id="l_iter">6000</b></div><input type="range" id="s_iter" min="1500" max="20000" step="500" value="6000"></div>
@@ -299,7 +299,7 @@ label.lb{display:block;font-size:8.5px;letter-spacing:.11em;text-transform:upper
       <div class="sl"><div class="r"><span>Экспертов E</span><b id="l_e">6</b></div><input type="range" id="s_e" min="2" max="8" value="6"></div>
       <div class="sl"><div class="r"><span>Активных top-k</span><b id="l_k">2</b></div><input type="range" id="s_k" min="1" max="4" value="2"></div>
       <div class="sl"><div class="r"><span>Окно BPTT</span><b id="l_win">32</b></div><input type="range" id="s_win" min="8" max="64" step="8" value="32"></div>
-      <div class="sl"><div class="r"><span>Словарь BPE</span><b id="l_vocab">320</b></div><input type="range" id="s_vocab" min="96" max="1024" step="32" value="320"></div>
+      <div class="sl"><div class="r"><span>Размер BPE</span><b id="l_vocab">2048</b></div><input type="range" id="s_vocab" min="96" max="3072" step="32" value="2048"></div>
       <div class="sl"><div class="r"><span>Порог нейро-оценки</span><b id="l_ngate">45%</b></div><input type="range" id="s_ngate" min="10" max="90" value="45"></div>
       <div class="sl"><div class="r"><span>Вес нейро в уверенности</span><b id="l_nw">30%</b></div><input type="range" id="s_nw" min="0" max="70" step="5" value="30"></div>
       <div class="sl"><div class="r"><span>Затухание контекста λ</span><b id="l_lam">1.00</b></div><input type="range" id="s_lam" min="70" max="100" value="100"></div>
@@ -316,7 +316,7 @@ label.lb{display:block;font-size:8.5px;letter-spacing:.11em;text-transform:upper
       </div>
     </div></details>
     <details class="grp n"><summary>◈ Оптимизатор</summary><div class="bd">
-      <div class="sl"><div class="r"><span>Эпох за запуск</span><b id="l_ep">8</b></div><input type="range" id="s_ep" min="1" max="30" value="8"></div>
+      <div class="sl"><div class="r"><span>Эпох за запуск</span><b id="l_ep">30</b></div><input type="range" id="s_ep" min="1" max="30" value="30"></div>
       <div class="sl"><div class="r"><span>Пик lr</span><b id="l_lr">0.012</b></div><input type="range" id="s_lr" min="1" max="40" value="12"></div>
       <div class="sl"><div class="r"><span>Weight decay</span><b id="l_wd">0.020</b></div><input type="range" id="s_wd" min="0" max="100" value="20"></div>
       <div class="sl"><div class="r"><span>Warmup, шагов</span><b id="l_warm">40</b></div><input type="range" id="s_warm" min="0" max="200" step="10" value="40"></div>
@@ -787,8 +787,8 @@ function norm(t,l){const s=String(t).toLowerCase().replace(/ё/g,'е');
  return (l===1?s.replace(/[^а-я\s]/g,' '):s.replace(/[^a-z\s]/g,' ')).replace(/\s+/g,' ').trim();}
 const CFG={budget:30,depth:3,pass:72,cov:75,long:50,aw:45,peel:26,rest:12,iter:6000,temp:20,sweep:10,polish:6,dic:14,
  top:10,wq:42,wb:65,pfkey:12,maxk:14,sq:60,
- d:16,E:6,k:2,win:32,vocab:320,ngate:45,nw:30,lam:1,ctl:80,
- ep:8,lr:.012,wd:.02,warm:40,clip:1,accum:2,bal:.9,zl:.02,target:2.3,
+ d:16,E:6,k:2,win:32,vocab:2048,ngate:45,nw:30,lam:1,ctl:80,
+ ep:30,lr:.012,wd:.02,warm:40,clip:1,accum:2,bal:.9,zl:.02,target:2.3,
  rope:true,ffn:true,sparse:true,feat:true,ngateOn:true,ema:true,hi:true,esc:true,desc:true,
  lang:-1,tract:3,sound:true,tok:'bpe'};
 /* ═══════════════ МОСТ ЯДРА · 43 экспорта ═══════════════ */
@@ -809,11 +809,16 @@ const Bridge={w:null,mem:null,u8:null,dv:null,base:0,bytes:null,ex:[],calls:0,ms
  wr(p,a){this.u8.set(a,this.base+p);},rd(p,n){return Array.from(this.u8.subarray(this.base+p,this.base+p+n));},f64(p){return this.dv.getFloat64(this.base+p,true);},
  covered(){return EXPORTS.filter(k=>this.cnt[k]>0).length;}};
 const cw=(n,...a)=>Bridge.c(n,...a);
+const IMPORTED_CORPORA=[[],[]];
+function corpusText(lang,extra=IMPORTED_CORPORA){
+ return[(lang?CORP_RU:CORP_EN),...extra[lang]].join(' ');
+}
 /* ═══════════════ ЯЗЫКОВЫЕ МОДЕЛИ ═══════════════ */
 const LM={Q:[null,null],T3:[null,null],B:null,qf:[0,0],tf:[0,0],refT:[0,0],refQ:[0,0],refB:0,
  words:[[],[]],codes:[[],[]],nq:[0,0],nb:0,evals:0,
- build(){const src=[CORP_EN.toLowerCase().replace(/[^a-z]/g,''),CORP_RU.toLowerCase().replace(/ё/g,'е').replace(/[^а-я]/g,'')];
-  const raw=[CORP_EN.toLowerCase(),CORP_RU.toLowerCase().replace(/ё/g,'е')],extra=[WL_EN,WL_RU];
+ build(){const corp=[corpusText(0),corpusText(1)];
+  const src=[corp[0].toLowerCase().replace(/[^a-z]/g,''),corp[1].toLowerCase().replace(/ё/g,'е').replace(/[^а-я]/g,'')];
+  const raw=[corp[0].toLowerCase(),corp[1].toLowerCase().replace(/ё/g,'е')],extra=[WL_EN,WL_RU];
   this.words=[0,1].map(l=>{const set=new Set();const re=l===1?/[а-я]{2,18}/g:/[a-z]{2,18}/g;
    let m;while((m=re.exec(raw[l]))!==null)set.add(m[0]);
    for(const w of extra[l].split(/\s+/))if(w.length>=2&&w.length<=18&&(l===1?/^[а-я]+$/.test(w):/^[a-z]+$/.test(w)))set.add(w);
@@ -865,8 +870,22 @@ const LM={Q:[null,null],T3:[null,null],B:null,qf:[0,0],tf:[0,0],refT:[0,0],refQ:
   while(i<n){let h=0,c=0;const mx=Math.min(18,n-i);for(let L=1;L<=mx;L++){c=c*32+a[i+L-1];if(L>=2&&C[L].has(c))h=L;}
    if(h){w+=Math.pow(h-2,1.6);i+=h;}else i++;}return w;}
 };
+function refreshCoreCorpora(){
+ const encoder=new TextEncoder();
+ for(const l of[0,1]){
+  const bytes=encoder.encode(corpusText(l));
+  if(bytes.length>=1_000_000)throw new Error((l?'RU':'EN')+' корпус превышает лимит WASM');
+  Bridge.wr(MB.RAW,bytes);
+  const loaded=cw('load_corpus',l,MB.RAW,bytes.length);
+  if(loaded<0)throw new Error('load_corpus '+(l?'RU':'EN')+': '+loaded);
+ }
+ const trained=cw('train');
+ if(trained<0)throw new Error('train: '+trained);
+ for(const l of[0,1])cw('set_ref',l,LM.refT[l],LM.refQ[l]);
+ return trained;
+}
 /* ═══════════════ WASM → 16 ПРИЗНАКОВ ═══════════════ */
-const FEATN=['IoC/язык','χ²','энтропия','IoC столбца','Фридман','nscore','confc','покрытие','макс.слово','сегменты','лексикон','парный IoC','уникальные','ранги','длина','язык'];
+const FEATN=['IoC/язык','χ²','энтропия','IoC столбца','Фридман','норм. 3-гр','уверенность','покрытие','макс.слово','сегменты','лексикон','парный IoC','уникальные','ранги','длина','язык'];
 const Feat={v:new Float32Array(16),
  compute(a,l){const v=this.v,N=AZ(l),n=Math.max(a.length,1);if(a.length<8){v.fill(0);return v;}
   Bridge.wr(MB.CT,a);Bridge.wr(MB.EVAL,a);
@@ -874,7 +893,7 @@ const Feat={v:new Float32Array(16),
   const ic=cw('ioc',MB.CT,n,N),ch=cw('chi',MB.CT,n,l),en=cw('ent',MB.CT,n,N);
   let bc=0;for(let L=2;L<=Math.min(12,Math.max(2,n>>2));L++){const q=cw('colioc',MB.CT,n,L,MB.COLA,N);if(q>bc)bc=q;}
   cw('fried',MB.CT,n,l,MB.FRO);const fr=Bridge.f64(MB.FRO);
-  const sc=cw('score',MB.EVAL,n,l),ns=cw('nscore',sc),cf=cw('confc',sc,.7,n);
+  const ns=LM.tnorm(a,l),cf=100*ns*Math.max(.35,Math.min(1,n/60));
   const cv=cw('cover',MB.EVAL,n,l),ml=cw('mlen',MB.EVAL,0,n,l),sg=cw('seg',MB.EVAL,n,l,MB.SEG);
   let hits=0;const probes=Math.min(12,Math.max(1,n-3));
   for(let i=0;i<probes;i++){const st=(i*7)%Math.max(1,n-3);if(cw('findw',MB.EVAL+st,Math.min(6,n-st),l)>=0)hits++;}
@@ -890,18 +909,18 @@ const Feat={v:new Float32Array(16),
   v[10]=hits/probes;v[11]=cl01(pi*N*N/6);v[12]=uniq/N;v[13]=cl01(1-rc/(N*N/2));v[14]=cl01(Math.log(n)/8);v[15]=l?1:0;
   return v;}};
 /* ═══════════════ ТОКЕНИЗАТОРЫ ═══════════════ */
-const TOK={reg:{},active:'bpe',mergeLog:[],
+const TOK={reg:{},active:'bpe',mergeLog:[],locked:false,
  add(t){this.reg[t.id]=t;},get(){return this.reg[this.active]||this.reg.char;},
  all(){return Object.keys(this.reg).map(k=>this.reg[k]);},
  fitAll(){for(const t of this.all())if(t.fit&&t.id!=='bpe')t.fit();},
  enc(t,l){return this.get().encode(t,l===undefined?langOf(t):l);},dec(ids){return this.get().decode(ids);}};
-TOK.add({id:'char',name:'Символы',desc:'Каждая буква — отдельный токен, словарь равен алфавиту. Максимальное разрешение, нулевое обобщение.',vocab:[],
- fit(){this.vocab=[];for(const l of[0,1])for(const c of ab(l).toLowerCase())this.vocab.push(c);},
- encode(t,l){const A=ab(l).toLowerCase(),s=norm(t,l).replace(/\s/g,''),o=[];for(const c of s){const i=A.indexOf(c);o.push(i>=0?i+1:0);}return Int32Array.from(o);},
- decode(ids){let s='';for(const i of ids)s+=(this.vocab[i-1]||'?');return s;},len(id){return id>0?1:0;},str(id){return this.vocab[id-1]||'?';}});
+TOK.add({id:'char',name:'Символы',desc:'Каждая буква — отдельный токен; EN и RU используют отдельные ID, 0 зарезервирован для неизвестного.',vocab:[],map:new Map(),
+ fit(){this.vocab=['∅'];this.map=new Map([['∅',0]]);for(const l of[0,1])for(const c of ab(l).toLowerCase())if(!this.map.has(c)){this.map.set(c,this.vocab.length);this.vocab.push(c);}},
+ encode(t,l){const s=norm(t,l).replace(/\s/g,'');return Int32Array.from(Array.from(s,c=>this.map.get(c)??0));},
+ decode(ids){let s='';for(const i of ids)s+=(this.vocab[i]||'?');return s;},len(id){return id>0?1:0;},str(id){return this.vocab[id]||'?';}});
 TOK.add({id:'ngram',name:'N-граммы',desc:'Окно из 4 букв с шагом 3 — те же куски статистики, что в квадрограммном скоринге.',vocab:[],map:new Map(),N:4,
  fit(){this.N=4;this.vocab=['∅'];this.map=new Map([['∅',0]]);
-  for(const l of[0,1]){const s=norm(l?CORP_RU:CORP_EN,l).replace(/\s/g,'');
+  for(const l of[0,1]){const s=norm(corpusText(l),l).replace(/\s/g,'');
    for(let i=0;i+this.N<=s.length;i++){const g=s.slice(i,i+this.N);if(!this.map.has(g)&&this.vocab.length<12000){this.map.set(g,this.vocab.length);this.vocab.push(g);}}}},
  encode(t,l){const s=norm(t,l).replace(/\s/g,''),o=[];for(let i=0;i+this.N<=s.length;i+=this.N-1){const g=s.slice(i,i+this.N);o.push(this.map.has(g)?this.map.get(g):0);}return Int32Array.from(o);},
  decode(ids){return ids.map(i=>this.vocab[i]||'').join('');},len(id){const v=this.vocab[id]||'';return v==='∅'?0:v.length;},str(id){return this.vocab[id]||'?';}});
@@ -913,7 +932,7 @@ TOK.add({id:'syll',name:'Слоги',desc:'Слог закрывается по�
     if(nx&&V.indexOf(nx)<0){if(nn&&V.indexOf(nn)>=0){out.push(cur);cur='';}else if(nn&&V.indexOf(nn)<0&&i+3<w.length){out.push(cur);cur='';}}}}
   if(cur)out.push(cur);return out.length?out:[w];},
  fit(){this.vocab=['∅'];this.map=new Map([['∅',0]]);
-  for(const l of[0,1])for(const w of norm(l?CORP_RU:CORP_EN,l).split(' ')){if(!w)continue;
+  for(const l of[0,1])for(const w of LM.words[l]){if(!w)continue;
    for(const s of this.split(w,l))if(!this.map.has(s)){this.map.set(s,this.vocab.length);this.vocab.push(s);}}},
  encode(t,l){const o=[];for(const w of norm(t,l).split(' ')){if(!w)continue;for(const s of this.split(w,l))o.push(this.map.has(s)?this.map.get(s):0);}return Int32Array.from(o);},
  decode(ids){return ids.map(i=>this.vocab[i]||'').join('');},len(id){const v=this.vocab[id]||'';return v==='∅'?0:v.length;},str(id){return this.vocab[id]||'?';}});
@@ -921,7 +940,7 @@ TOK.add({id:'word',name:'Слова',desc:'Токен — слово целик�
  fit(){this.vocab=['∅'];this.map=new Map([['∅',0]]);for(const l of[0,1])for(const w of LM.words[l])if(!this.map.has(w)){this.map.set(w,this.vocab.length);this.vocab.push(w);}},
  encode(t,l){const o=[];for(const w of norm(t,l).split(' ')){if(!w)continue;o.push(this.map.has(w)?this.map.get(w):0);}return Int32Array.from(o);},
  decode(ids){return ids.map(i=>this.vocab[i]||'').join(' ');},len(id){const v=this.vocab[id]||'';return v==='∅'?0:v.length;},str(id){return this.vocab[id]||'?';}});
-const BPE={id:'bpe',name:'BPE подслова',desc:'Старт с букв, подсчёт частот соседних пар, склейка самой частой, пересчёт — до заданного словаря. Маркер &lt;/w&gt; — конец слова.',
+const BPE={id:'bpe',name:'BPE подслова',desc:'Фиксированный BPE обучается один раз на корпусах и словарях EN/RU, затем переносится в WASM. Маркер &lt;/w&gt; — конец слова.',
  vocab:[],merges:[],map:new Map(),
  word(w){let s=w.split('');s.push('</w>');
   for(const m of this.merges){const o=[];for(let i=0;i<s.length;i++){if(i+1<s.length&&s[i]===m[0]&&s[i+1]===m[1]){o.push(m[0]+m[1]);i++;}else o.push(s[i]);}s=o;}return s;},
@@ -929,10 +948,11 @@ const BPE={id:'bpe',name:'BPE подслова',desc:'Старт с букв, п
  decode(ids){let s='';for(const i of ids)s+=(this.vocab[i]||'').replace('</w>',' ');return s.replace(/\s+/g,' ').trim();},
  len(id){return (this.vocab[id]||'').replace('</w>','').length;},str(id){return (this.vocab[id]||'?').replace('</w>','▁');},
  *fit(){const target=CFG.vocab,counts=new Map();
-  for(const t of[CORP_EN,CORP_RU])for(const w of norm(t,langOf(t)).split(' ')){if(!w)continue;
+  for(const l of[0,1])for(const w of norm(corpusText(l)+' '+LM.words[l].join(' '),l).split(' ')){if(!w)continue;
    const k=w.split('').join('\u0001')+'\u0001</w>';counts.set(k,(counts.get(k)||0)+1);}
-  const base=new Set();for(const k of counts.keys())for(const s of k.split('\u0001'))base.add(s);
-  const vocab=Array.from(base).sort(),merges=[],wa=[],wc=[];
+  const base=new Set(Array.from('abcdefghijklmnopqrstuvwxyzабвгдеёжзийклмнопрстуфхцчшщъыьэюя'));
+  base.add('</w>');for(const k of counts.keys())for(const s of k.split('\u0001'))base.add(s);
+  const vocab=['∅',...Array.from(base).filter(s=>s!=='∅').sort()],merges=[],wa=[],wc=[];
   for(const e of counts){wa.push(e[0].split('\u0001'));wc.push(e[1]);}
   const pc=new Map(),pw=new Map(),K=(a,b)=>a+'\u0002'+b;
   for(let i=0;i<wa.length;i++){const s=wa[i],c=wc[i];for(let j=0;j+1<s.length;j++){const k=K(s[j],s[j+1]);
@@ -957,6 +977,21 @@ const BPE={id:'bpe',name:'BPE подслова',desc:'Старт с букв, п
    if(++since>=16){since=0;this.vocab=vocab.slice();this.merges=merges.slice();UI.tok();yield;}}
   this.vocab=vocab;this.merges=merges;this.map=new Map(vocab.map((t,i)=>[t,i]));}};
 TOK.add(BPE);
+function storeTokenizerInWasm(){
+   cw('tok_reset',2);const encoder=new TextEncoder();
+   for(let i=1;i<BPE.vocab.length;i++){
+    const bytes=encoder.encode(BPE.vocab[i]);Bridge.wr(MB.RAW,bytes);
+    const id=cw('tok_add',MB.RAW,bytes.length);if(id!==i)throw new Error('WASM token ID mismatch at '+i+': '+id);
+   }
+   for(let i=0;i<BPE.merges.length;i++){
+    const pair=BPE.merges[i],a=BPE.map.get(pair[0]),b=BPE.map.get(pair[1]);
+    if(a===undefined||b===undefined)throw new Error('BPE merge references a missing token at '+i);
+    const id=cw('tok_merge',a,b),expected=BPE.map.get(pair[0]+pair[1]);
+    if(id!==expected)throw new Error('WASM merge ID mismatch at '+i+': '+id+' != '+expected);
+   }
+   if(cw('tok_vocab')!==BPE.vocab.length||cw('tok_merges')!==BPE.merges.length)
+    throw new Error('WASM tokenizer registry size mismatch');
+}
 /* ═══════════════ НЕЙРОСЕТЬ · арена f32, ноль аллокаций в pass ═══════════════ */
 function mvO(o,oo,W,wo,x,xo,R,C){for(let r=0;r<R;r++){const b=wo+r*C;let s0=0,s1=0,s2=0,s3=0,c=0;
  for(;c+3<C;c+=4){s0+=W[b+c]*x[xo+c];s1+=W[b+c+1]*x[xo+c+1];s2+=W[b+c+2]*x[xo+c+2];s3+=W[b+c+3]*x[xo+c+3];}
@@ -975,6 +1010,7 @@ function outO(G,go,dy,dyo,x,xo,R,C,s){for(let r=0;r<R;r++){const b=go+r*C,v=dy[d
  for(;c+3<C;c+=4){G[b+c]+=v*x[xo+c];G[b+c+1]+=v*x[xo+c+1];G[b+c+2]+=v*x[xo+c+2];G[b+c+3]+=v*x[xo+c+3];}
  for(;c<C;c++)G[b+c]+=v*x[xo+c];}}
 const NN={m:null,epochs:0,hist:[],trained:false,cal:{},moves:0,acc:0,log:[],grad:null,load:null,heat:null,spec:null,
+ training:false,trainingStarted:false,frozen:false,bestVal:Infinity,staleEpochs:0,lrTotal:0,selfTestStarted:false,
  steps:0,tokens:0,ms:0,tps:0,gnorm:0,lrNow:0,arena:0,macs:0,hotAllocs:0,corpusTokens:0,
  make(d,V,E,k,cap){
   const ff=2*d,F=16,DC=d+F,r=mkRng(20261210);
@@ -1160,7 +1196,7 @@ const NN={m:null,epochs:0,hist:[],trained:false,cal:{},moves:0,acc:0,log:[],grad
  salad(n,l,r){const ws=LM.words[l],o=[];let g=0;
   while(o.length<n&&g++<2500){const w=ws[(r()*ws.length)|0];const e=TOK.enc(w,l);for(let i=0;i<e.length;i++)o.push(e[i]);}
   while(o.length<n)o.push((r()*TOK.get().vocab.length)|0);return Int32Array.from(o.slice(0,n));},
- streams(){const out=[];for(const l of[0,1]){const all=TOK.enc(norm(l?CORP_RU:CORP_EN,l),l);
+ streams(){const out=[];for(const l of[0,1]){const all=TOK.enc(norm(corpusText(l)+' '+LM.words[l].join(' '),l),l);
   const cut=Math.max(20,Math.floor(all.length*.88));if(all.length>CFG.win+8)out.push({l,train:all.slice(0,cut),val:all.slice(cut)});}return out;},
  *train(){if(!this.m)this.build();if(!this.m){toast('Токенизатор пуст');return;}
   const S=this.streams();if(!S.length){toast('Мало токенов');return;}
@@ -1315,14 +1351,16 @@ const rustNN={
 };
 NN.make=function(d,V,E,k,cap){return{d,V,E,k,cap,params:0};};
 NN.build=function(){
+ if(this.m)throw new Error('Модель уже создана; чтобы изменить токенизатор или архитектуру, перезагрузите страницу');
  const vocab=TOK.get().vocab.length;if(!vocab){this.m=null;return;}
  cw('net_reset');const m=this.make(CFG.d,vocab,CFG.E,Math.min(CFG.k,CFG.E),72);
  this.m=m;
  const params=cw('net_build',m.d,m.V,m.E,m.k,m.cap);if(params<=0){this.m=null;throw new Error('net_build failed: '+params);}
  m.params=params;rustNN.cfg();
  this.epochs=0;this.hist=[];this.trained=false;this.cal={};this.grad=null;
+ this.training=false;this.trainingStarted=false;this.frozen=false;this.bestVal=Infinity;this.staleEpochs=0;this.lrTotal=0;
  this.steps=0;this.tokens=0;this.ms=0;this.tps=0;this.gnorm=0;this.arena=cw('net_bytes');this.hotAllocs=0;this.macs=0;
- this.corpusTokens=this.streams().reduce((s,x)=>s+x.train.length+x.val.length,0);UI.nn();
+ this.corpusTokens=this.streams().reduce((s,x)=>s+x.train.length+x.val.length,0);lockTrainingControls();UI.nn();
 };
 NN.pass=function(m,ids,N,train,sur,topk,dense){return rustNN.pass(m,ids,N,train,sur,topk,dense);};
 NN.ce=function(ids,l=0){
@@ -1330,18 +1368,24 @@ NN.ce=function(ids,l=0){
  return this.pass(this.m,ids,Math.min(ids.length,this.m.cap-1),false,null,null,false).ce;
 };
 NN.train=function*(){
- if(!this.m)this.build();if(!this.m){toast('Токенизатор пуст');return;}
+ if(!this.m){toast('Модель ещё не создана');return;}
+ if(this.frozen){toast('Модель заморожена после сходимости');return;}
+ if(this.training){toast('Обучение уже выполняется');return;}
  const streams=this.streams();if(!streams.length){toast('Мало токенов');return;}
- const chunk=Math.min(CFG.win,64,this.m.cap-1),total=Math.max(200,CFG.ep*streams.length*Math.ceil(2000/chunk));
+ const chunk=Math.min(CFG.win,64,this.m.cap-1),accum=Math.max(1,CFG.accum);
+ const updates=streams.reduce((sum,s)=>sum+Math.ceil(Math.floor((s.train.length-1)/chunk)/accum),0);
+ if(!this.lrTotal)this.lrTotal=Math.max(200,30*updates);
  const start=performance.now(),tokenStart=this.tokens,target=this.epochs+CFG.ep;
- while(this.epochs<target){
+ this.training=true;this.trainingStarted=true;lockTrainingControls();
+ try{while(this.epochs<target&&!this.frozen){
   const rec={ep:this.epochs+1,tr:[0,0],va:[0,0],bal:0,gn:0,ppl:[0,0]};
   for(const s of streams){
    Feat.compute(toIdx(NAT[s.l],s.l),s.l);const ids=s.train;let sum=0,balance=0,count=0,gn=0;
    for(let p=0;p+chunk<ids.length;p+=chunk){
+    if(this.frozen)break;
     const n=Math.min(chunk,ids.length-p);rustNN.writeIds(ids.subarray(p,p+n),n);rustNN.uploadFeat();rustNN.cfg();
-    const lr=this.lrAt(this.steps,total),loss=cw('net_train_window',RNN_MEM.IDS,n,lr,CFG.accum);
-    if(loss<0)throw new Error('net_train_window: '+loss);
+    const lr=this.lrAt(this.steps,this.lrTotal),loss=cw('net_train_window',RNN_MEM.IDS,n,lr,CFG.accum);
+    if(!Number.isFinite(loss)||loss<0)throw new Error('net_train_window: '+loss);
     const gateN=cw('net_probe',RNN_MEM.GATE,RNN_MEM.TOP,n);
     if(gateN<0)throw new Error('net_probe: '+gateN);
     const gate=new Float32Array(Bridge.mem.buffer,Bridge.base+RNN_MEM.GATE,gateN*this.m.E);
@@ -1352,17 +1396,33 @@ NN.train=function*(){
      T('stTps',nf(Math.round(this.tps)));UI.nn();yield;
     }
    }
-   const lr=this.lrAt(this.steps,total);cw('net_flush',lr);
+   const lr=this.lrAt(this.steps,this.lrTotal),flushed=cw('net_flush',lr);
+   if(flushed<0)throw new Error('net_flush: '+flushed);
+   this.steps=cw('net_steps');this.tokens=cw('net_tokens');
    const avg=sum/Math.max(count,1);rec.tr[s.l]=avg;rec.gn=cw('net_gnorm');
-   const vn=Math.min(s.val.length,this.m.cap-1),vr=vn>4?this.pass(this.m,s.val,vn,false,null,null,false):{ce:avg,bal:0};
-   rec.va[s.l]=vr.ce;rec.bal+=balance/Math.max(count,1);rec.ppl[s.l]=Math.exp(Math.min(vr.ce,20));
+   let valLoss=0,valTokens=0;
+   for(let p=0;p+2<s.val.length;p+=Math.max(1,chunk-1)){
+    const n=Math.min(chunk,s.val.length-p);if(n<3)break;
+    const vr=this.pass(this.m,s.val.subarray(p,p+n),n,false,null,null,false),weight=n-1;
+    valLoss+=vr.ce*weight;valTokens+=weight;
+   }
+   rec.va[s.l]=valTokens?valLoss/valTokens:avg;
+   if(!Number.isFinite(rec.va[s.l]))throw new Error('validation loss is not finite for language '+s.l);
+   rec.bal+=balance/Math.max(count,1);rec.ppl[s.l]=Math.exp(Math.min(rec.va[s.l],20));
   }
   rec.bal/=streams.length;cw('net_epoch_done',rec.tr[0],rec.va[0],rec.tr[1],rec.va[1],rec.bal);
   this.epochs=cw('net_epochs');this.trained=!!cw('net_trained');this.hist.push(rec);
+  const valLoss=streams.reduce((sum,s)=>sum+rec.va[s.l],0)/streams.length;
+  if(valLoss<this.bestVal*.999){this.bestVal=valLoss;this.staleEpochs=0;}else this.staleEpochs++;
+  if(this.staleEpochs>=3){this.frozen=true;log('Сходимость','валидация не улучшилась на 0,1% три эпохи · веса заморожены','ok');}
   this.calibrate();this.expertStats();UI.nn();UI.moe();
-  log('Обучение',`эпоха ${rec.ep} · EN ${rec.tr[0].toFixed(3)}/${rec.va[0].toFixed(3)} · RU ${rec.tr[1].toFixed(3)}/${rec.va[1].toFixed(3)} · ‖g‖ ${rec.gn.toFixed(2)}`,'ok');yield;
+  log('Обучение',`эпоха ${rec.ep} · EN ${rec.tr[0].toFixed(3)}/${rec.va[0].toFixed(3)} · RU ${rec.tr[1].toFixed(3)}/${rec.va[1].toFixed(3)} · ‖g‖ ${rec.gn.toFixed(2)} · плато ${this.staleEpochs}/3`,'ok');yield;
+ }}finally{
+  const flushed=cw('net_flush',this.lrAt(this.steps,this.lrTotal||200));
+  if(flushed<0)throw new Error('net_flush: '+flushed);
+  this.steps=cw('net_steps');this.tokens=cw('net_tokens');this.training=false;lockTrainingControls();UI.nn();Engine.rescore();
  }
- toast('Обучено · '+this.epochs+' эпох · '+nf(Math.round(this.tps))+' ток/с');Engine.rescore();
+ toast(this.frozen?'Сходимость достигнута · веса заморожены до перезагрузки':'Обучение остановлено после '+this.epochs+' эпох');
 };
 NN.calibrate=function(){
  this.cal={};
@@ -1408,7 +1468,7 @@ NN.exportWeights=function(){
   p.set(new Float32Array(Bridge.mem.buffer,Bridge.base+RNN_MEM.EXPORT,n),i);}
  return{d:this.m.d,V:this.m.V,E:this.m.E,k:this.m.k,epochs:this.epochs,vocab:TOK.get().vocab,merges:BPE.merges,tok:TOK.active,weights:Array.from(p)};
 };
-NN.resetWeights=function(){if(this.m){this.build();toast('Веса сброшены');}};
+NN.resetWeights=function(){toast('Сброс весов отключён; перезагрузите страницу для новой модели');};
 /* ═══════════════ ВЕРДИКТ · КОНЪЮНКЦИЯ ВОРОТ ═══════════════ */
 function judge(txt,l,pfKey,isPf){
  const ids=ArrayBuffer.isView(txt)?Int32Array.from(txt):Int32Array.from(toIdx(txt,l)),n=ids.length;
@@ -1417,9 +1477,12 @@ function judge(txt,l,pfKey,isPf){
  cw('verdict',MB.EVAL,n,l,nnReady?(ns.pct||0):0,nnReady?1:0,CFG.cov/100,CFG.long/100,CFG.aw/100,
   CFG.ngate/100,CFG.nw/100,CFG.wq/100,isPf?1:0,pfKey?pfKey.length:0,out);
  const f=o=>Bridge.f64(out+o),need=Math.max(3,Math.floor(n/18));
+ const lexical=LM.seg(ids,l);
  return{conf:f(0),cov:f(8),long:f(16),words:f(24),gap:f(32),tri:f(40),quad:0,
   nn:f(88),ce:ns.ce,nnOn:f(96)!==0,need,gDict:f(48)!==0,gTri:f(56)!==0,gNn:f(64)!==0,
-  gPf:f(72)!==0,solved:f(80)!==0,pfKey:pfKey||null,isPf:!!isPf,list:[],segs:[]};
+  gPf:f(72)!==0,solved:f(80)!==0,pfKey:pfKey||null,isPf:!!isPf,
+  list:lexical.list,segs:lexical.segs,
+  nnCache:{ce:ns.ce,pct:ns.pct,on:ns.on,ids:ns.ids||new Int32Array(0),sur:ns.sur||new Float32Array(0)}};
 }
 /* ═══════════════ ШИФРЫ ═══════════════ */
 const INV=[null,null];
@@ -2015,9 +2078,7 @@ Engine.readWasmCandidates=function(){
  const base=Bridge.base,view=new DataView(Bridge.mem.buffer),packet=RATT_MEM.BATCH;
  const total=view.getUint32(base+packet+4,true);
  if(total<8+count*40||total>RATT_MEM.BATCH_CAP)throw new Error('cand_batch size: '+total);
- const maxIds=68,idsBatch=new Int32Array(Bridge.mem.buffer,base+RATT_MEM.IDS,count*maxIds);
- const lengths=new Int32Array(Bridge.mem.buffer,base+RATT_MEM.LENS,count);idsBatch.fill(0);lengths.fill(0);
- const rows=[],tokenRows=Array(count),tokenLengths=new Array(count).fill(0),nnEnabled=NN.active(this.lang);
+ const rows=[],nnEnabled=NN.active(this.lang);
  for(let i=0;i<count;i++){
   const row=base+packet+8+i*40;
   const textRel=view.getUint32(row,true),textLen=view.getUint32(row+4,true);
@@ -2038,30 +2099,13 @@ Engine.readWasmCandidates=function(){
    }else valid=false;
    if(valid)map=candidateMap;
   }
-  if(nnEnabled){
-   const plain=fromIdx(txt,this.lang).toLowerCase(),tokens=TOK.enc(plain,this.lang),n=Math.min(tokens.length,maxIds);
-   if(n>=4){const tokenRow=tokens.slice(0,n);idsBatch.set(tokenRow,i*maxIds);lengths[i]=n;
-    tokenRows[i]=tokenRow;tokenLengths[i]=n;}
-  }
   rows.push({txt,key,name,map});
  }
- const result=(packet+total+7)&~7;
- if(result+count*400>15300000)throw new Error('candidate batch exceeds scratch memory');
- const evaluated=cw('cand_eval_batch',packet,RATT_MEM.IDS,RATT_MEM.LENS,count,this.lang,nnEnabled?1:0,
-  CFG.ngateOn&&nnEnabled?1:0,CFG.cov/100,CFG.long/100,CFG.aw/100,CFG.ngate/100,CFG.nw/100,CFG.wq/100,
-  CFG.rope?1:0,CFG.ffn?1:0,CFG.sparse?1:0,CFG.feat?1:0,CFG.ema?1:0,CFG.lam,CFG.bal,CFG.zl,CFG.clip,CFG.wd,result);
- if(evaluated!==count)throw new Error('cand_eval_batch failed: '+evaluated);
- const outView=new DataView(Bridge.mem.buffer);
+ const scores=count?evalCandidateBatch(rows.map(rec=>({txt:rec.txt,isPf:false,pfKey:null})),this.lang):[];
  for(let i=0;i<count;i++){
-  const rec=rows[i],o=base+result+i*400,f=p=>outView.getFloat64(o+p,true),n=tokenLengths[i];
-  const on=nnEnabled&&n>=4,nnCache={ce:on?f(104):null,pct:on?f(112):null,on,
-   ids:on?tokenRows[i]:new Int32Array(0),
-   sur:on?new Float32Array(Bridge.mem.buffer,o+120,n-1).slice():new Float32Array(0)};
-  const j={conf:f(0),cov:f(8),long:f(16),words:f(24),gap:f(32),tri:f(40),nn:f(88),ce:on?f(104):null,
-   nnOn:f(96)!==0,solved:f(80)!==0,gDict:f(48)!==0,gTri:f(56)!==0,gNn:f(64)!==0,gPf:f(72)!==0,
-   list:[],segs:[],isPf:false,pfKey:null};
+  const rec=rows[i],score=scores[i];
   this.push('wasm',Object.assign({name:rec.name||'Rust Wasm кандидат',key:rec.key,txt:rec.txt,lang:this.lang,
-   map:rec.map,alpha:null,nnCache},j));
+   map:rec.map,alpha:null},score));
  }
  if(nnEnabled){
   const sub=this.cands.filter(c=>c.layer===this.layers&&c.meth==='wasm'&&c.map&&c.txt.length===this.ct.length)
@@ -2107,44 +2151,7 @@ Engine.refineWasmSubstitution=function(candidate){
 };
 function evalCandidateBatch(candidates,lang){
  const count=candidates.length;if(count<1||count>24)throw new Error('candidate batch count: '+count);
- const base=Bridge.base,packet=RATT_MEM.BATCH,table=8+count*40,texts=candidates.map(c=>Uint8Array.from(c.txt));
- const total=table+texts.reduce((sum,text)=>sum+text.length,0);
- if(total>RATT_MEM.BATCH_CAP)throw new Error('candidate batch size: '+total);
- const view=new DataView(Bridge.mem.buffer),mem=Bridge.u8;let cursor=table;
- view.setUint32(base+packet,count,true);view.setUint32(base+packet+4,total,true);
- const tokenRows=Array(count),tokenLengths=new Array(count).fill(0),nnEnabled=NN.active(lang);
- const idsBatch=new Int32Array(Bridge.mem.buffer,base+RATT_MEM.IDS,count*68);
- const lengths=new Int32Array(Bridge.mem.buffer,base+RATT_MEM.LENS,count);idsBatch.fill(0);lengths.fill(0);
- for(let i=0;i<count;i++){
-  const c=candidates[i],row=base+packet+8+i*40,text=texts[i],rel=cursor;
-  mem.set(text,base+packet+cursor);cursor+=text.length;
-  view.setUint32(row,rel,true);view.setUint32(row+4,text.length,true);
-  view.setUint32(row+8,cursor,true);view.setUint32(row+12,0,true);
-  view.setUint32(row+16,cursor,true);view.setUint32(row+20,0,true);
-  view.setFloat64(row+24,0,true);view.setUint32(row+32,c.isPf?1:0,true);
-  view.setUint32(row+36,c.pfKey?c.pfKey.length:0,true);
-  if(nnEnabled){
-   const tokens=TOK.enc(fromIdx(text,lang).toLowerCase(),lang),n=Math.min(tokens.length,68);
-   if(n>=4){const tokenRow=tokens.slice(0,n);idsBatch.set(tokenRow,i*68);lengths[i]=n;
-    tokenRows[i]=tokenRow;tokenLengths[i]=n;}
-  }
- }
- const result=(packet+total+7)&~7;
- if(result+count*400>15300000)throw new Error('candidate batch exceeds scratch memory');
- const evaluated=cw('cand_eval_batch',packet,RATT_MEM.IDS,RATT_MEM.LENS,count,lang,nnEnabled?1:0,
-  CFG.ngateOn&&nnEnabled?1:0,CFG.cov/100,CFG.long/100,CFG.aw/100,CFG.ngate/100,CFG.nw/100,CFG.wq/100,
-  CFG.rope?1:0,CFG.ffn?1:0,CFG.sparse?1:0,CFG.feat?1:0,CFG.ema?1:0,CFG.lam,CFG.bal,CFG.zl,CFG.clip,CFG.wd,result);
- if(evaluated!==count)throw new Error('cand_eval_batch failed: '+evaluated);
- const outView=new DataView(Bridge.mem.buffer),rows=[];
- for(let i=0;i<count;i++){
-  const o=base+result+i*400,f=p=>outView.getFloat64(o+p,true),n=tokenLengths[i],on=nnEnabled&&n>=4;
-  rows.push({conf:f(0),cov:f(8),long:f(16),words:f(24),gap:f(32),tri:f(40),nn:f(88),
-   ce:on?f(104):null,nnOn:f(96)!==0,solved:f(80)!==0,gDict:f(48)!==0,gTri:f(56)!==0,
-   gNn:f(64)!==0,gPf:f(72)!==0,nnCache:{ce:on?f(104):null,pct:on?f(112):null,on,
-    ids:on?tokenRows[i]:new Int32Array(0),
-    sur:on?new Float32Array(Bridge.mem.buffer,o+120,n-1).slice():new Float32Array(0)}});
- }
- return rows;
+ return candidates.map(c=>judge(c.txt,lang,c.pfKey,c.isPf));
 }
 Engine.startWasmLayer=function(item){
  this.layers=item.depth;this.ct=item.ct.slice();this.ev=classify(this.ct,this.lang);
@@ -2272,14 +2279,14 @@ const UI={
   T('insTag',vd[0]);T('wcCount',c.list.length+' шт');
   const need=Math.max(3,Math.floor(c.txt.length/18));
   const g=[['Словарь: покрытие ≥'+CFG.cov+'% и длинные ≥'+CFG.long+'%',c.gDict,true,Math.round(c.cov*100)+'% / '+Math.round(c.long*100)+'%'],
-   ['Реальных слов ≥'+need+' · разрыв ≤8',c.words>=need&&c.gap<=8,true,c.words+' шт · '+c.gap],
-   ['Осознанность 3-гр ≥'+CFG.aw+'%',c.gTri,true,Math.round(c.tri*100)+'%'],
+   ['Словарных слов ≥'+need+' · разрыв ≤8',c.words>=need&&c.gap<=8,true,c.words+' шт · '+c.gap],
+   ['Языковая правдоподобность 3-гр ≥'+CFG.aw+'%',c.gTri,true,Math.round(c.tri*100)+'%'],
    ['Нейро-оценка ≥'+CFG.ngate+'%',c.gNn,c.nnOn,c.nn===null?'не измерено':Math.round(c.nn*100)+'% · CE '+(c.ce===null?'—':c.ce.toFixed(2))]];
   if(c.isPf)g.push(['Ключ Playfair из слова',c.gPf,true,c.pfKey||'не выводится']);
   H('gates',g.map(x=>{const cls=!x[2]?'idle':(x[1]?'pass':'fail'),ic=!x[2]?'○':(x[1]?'✔':'✕');
    return `<div class="gate ${cls}"><span>${ic}</span><span class="n">${esc(x[0])}</span><span class="v">${esc(String(x[3]))}</span></div>`;}).join(''));
   const nw=c.nnOn?CFG.nw:0;
-  T('formula',`Уверенность = (1−${nw}%)·(квадрограммы ${CFG.wq}% + словарные улики (L−2)^1.5) + ${nw}%·оценка модели. Ворота: словарь ≥${CFG.cov}% покрытия и ≥${CFG.long}% длинных, 3-гр ≥${CFG.aw}%, нейро ≥${CFG.ngate}%, ключ Playfair из слова. Провал любого — не раскрыто.`);
+  T('formula',`Эвристическая уверенность = (1−${nw}%)·(квадрограммы ${CFG.wq}% + словарные улики (L−2)^1.5) + ${nw}%·оценка модели. Это оценка сходства с языковым корпусом, не осознанности. Ворота: словарь ≥${CFG.cov}% покрытия и ≥${CFG.long}% длинных, 3-гр ≥${CFG.aw}%, нейро ≥${CFG.ngate}%, ключ Playfair из слова. Провал любого — не раскрыто.`);
   const seen=new Set(),chips=[];
   for(const w of c.list){if(seen.has(w.t))continue;seen.add(w.t);chips.push(`<span class="wc${w.L>=4?'':' weak'}">${esc(w.t)}</span>`);}
   H('wordChips',chips.join('')||'<span class="wc weak">слов не найдено</span>');
@@ -2381,12 +2388,13 @@ const UI={
   T('stAlloc',NN.hotAllocs);
   const el=$('#nnNote');
   if(el){const c=NN.cal[0];
-   el.innerHTML=!m?'Модель не собрана — обучите токенизатор, затем модель.'
-    :!NN.trained?'Модель не обучена. Отжиг и словарь работают независимо.'
+   el.innerHTML=!m?'Модель ещё не создана — дождитесь инициализации ядра.'
+    :!NN.trained?'Модель и BPE созданы один раз. Встроенные корпуса автоматически обучаются при запуске.'
     :`Блок: RMSNorm → RoPE → линейное внимание (φ=elu+1) → residual → RMSNorm → SwiGLU → <b>top-${m.k} из ${m.E}</b> экспертов. AdamW (wd ${CFG.wd.toFixed(3)}), cosine+warmup ${CFG.warm}, клип ${CFG.clip.toFixed(1)}, накопление ${CFG.accum}, EMA ${CFG.ema?'вкл':'выкл'}, λ=${CFG.lam.toFixed(2)}.<br>`
      +(c?`Калибровка EN: эталон <b>${c.ref.toFixed(3)}</b> · случайный пол <b>${c.random.toFixed(3)}</b> · салат ${c.salad.toFixed(3)} · перемешано ${c.shuffle.toFixed(3)}. Язык EN 26; для RU ворота включаются только после замера.<br>`:'')
+     +`Сходимость: ${NN.frozen?'веса заморожены':NN.training?'обучение идёт':NN.trained?'можно продолжить':'ожидает обучения'} · плато ${NN.staleEpochs}/3 (порог 0,1%).<br>`
      +`Градиент: ${NN.grad===null?'не проверялся':(NN.grad*100).toFixed(4)+'%'} · арена ${(NN.arena/1048576).toFixed(2)} МБ · MACs ${nf(NN.macs)} · аллокаций в pass ${NN.hotAllocs}`;}
-  T('tAI',m?(NN.trained?('нейро '+NN.epochs+'эп · MoE '+m.k+'/'+m.E):'нейро: не обучена'):'нейро: —');
+  T('tAI',m?(NN.trained?('нейро '+NN.epochs+'эп · MoE '+m.k+'/'+m.E+(NN.frozen?' · заморожена':NN.training?' · обучение':' · готова')):'нейро: не обучена'):'нейро: —');
   const p=$('#tAI');if(p)p.className='tag '+(NN.trained?'ok':'ai');
   this.loss();this.lr();this.bal();this.hero();},
  loss(){const c=$('#lossC');if(!c)return;const dpr=Math.min(devicePixelRatio||1,2),w=c.clientWidth||330,h=146;
@@ -2506,18 +2514,58 @@ const UI={
 };
 /* ═══════════════ ЗАДАЧИ ═══════════════ */
 const JOB={gen:null,raf:0,done:null};
-function jobStop(){if(JOB.raf)cancelAnimationFrame(JOB.raf);JOB.raf=0;JOB.gen=null;JOB.done=null;}
+function lockTrainingControls(){
+ const built=!!NN.m,started=NN.trainingStarted;
+ for(const id of['s_d','s_e','s_k','s_vocab','tokKind','bFitTok','bWReset','dT']){
+  const e=$('#'+id);if(e)e.disabled=built;
+ }
+ for(const id of['bTrain','bTrain2','dN']){
+  const e=$('#'+id);if(e)e.disabled=!built||NN.training||NN.frozen;
+ }
+ const stop=$('#bStopAI');if(stop)stop.disabled=!NN.training;
+ for(const id of['s_win','s_lam','s_ep','s_lr','s_wd','s_warm','s_clip','s_accum','s_bal','s_zl','bReset']){
+  const e=$('#'+id);if(e)e.disabled=started;
+ }
+ for(const id of['g_rope','g_ffn','g_sparse','g_feat','g_ema']){
+  const e=$('#'+id);if(e){e.style.opacity=started?'.45':'';e.style.pointerEvents=started?'none':'';e.setAttribute('aria-disabled',started?'true':'false');}
+ }
+}
+function jobStop(){
+ if(JOB.raf)cancelAnimationFrame(JOB.raf);JOB.raf=0;
+ const gen=JOB.gen;JOB.gen=null;JOB.done=null;
+ if(gen&&typeof gen.return==='function')gen.return();
+}
 function jobStart(name,gen,done){jobStop();JOB.gen=gen;JOB.done=done||null;UI.state(name);
  const tick=()=>{if(!JOB.gen)return;const t0=performance.now();
   try{while(performance.now()-t0<12){const r=JOB.gen.next();if(r.done){const d=JOB.done;jobStop();UI.state('готов');if(d)d();return;}}}
   catch(e){log(name,'ошибка: '+e.message,'warn');console.error(e);jobStop();UI.state('готов');return;}
   JOB.raf=requestAnimationFrame(tick);};
  JOB.raf=requestAnimationFrame(tick);}
-function fitTok(){const t=TOK.get();
- if(t.id==='bpe')jobStart('BPE',BPE.fit(),()=>{TOK.active='bpe';NN.build();UI.tok();UI.nn();toast('BPE: '+BPE.vocab.length+' токенов');});
- else{t.fit();NN.build();UI.tok();UI.nn();toast(t.name+': '+t.vocab.length+' токенов');}}
-function trainNN(){if(!TOK.get().vocab.length){toast('Сначала обучите токенизатор');return;}
- if(!NN.m)NN.build();jobStart('обучение',NN.train(),()=>{NN.expertStats();UI.nn();UI.moe();bootStep('обучение модели',true,NN.epochs+' эпох · loss '+(NN.hist.length?NN.hist[NN.hist.length-1].tr[0].toFixed(3):'—'));});}
+function fitTok(){toast('Токенизатор зафиксирован до перезагрузки страницы');}
+function* trainToConvergence(){
+ let current=null;
+ try{
+  while(!NN.frozen){
+   const before=NN.epochs;current=NN.train();
+   let r=current.next();
+   while(!r.done){yield;r=current.next();}
+   current=null;
+   if(NN.epochs===before&&!NN.frozen)throw new Error('Обучение не продвинуло эпоху');
+  }
+ }finally{if(current)current.return();}
+}
+function trainingDone(){
+ NN.expertStats();UI.nn();UI.moe();UI.cmp();
+ bootStep('обучение модели',NN.trained,NN.epochs+' эпох · loss '+(NN.hist.length?NN.hist[NN.hist.length-1].tr[0].toFixed(3):'—')+(NN.frozen?' · веса заморожены':''));
+ T('stMsg',NN.frozen?'ядро готово · данные и веса сошлись, модель заморожена':'обучение завершено · можно продолжить');
+ if(!NN.selfTestStarted){NN.selfTestStarted=true;setTimeout(()=>{if(!NN.training)jobStart('тесты',testJob());},300);}
+}
+function trainNN(){
+ if(!NN.m){toast('Модель ещё создаётся при запуске ядра');return;}
+ if(NN.frozen){toast('Модель заморожена после сходимости');return;}
+ if(NN.training){toast('Обучение уже выполняется');return;}
+ jobStart('обучение',trainToConvergence(),trainingDone);
+}
 function probeOne(name){const B=Bridge,n=48,N=26;
  const src=[];for(let i=0;i<n;i++)src.push((i*7)%N);B.wr(MB.SEG,src);B.wr(MB.EVAL,src);B.wr(MB.KEY,[2,0,3,1,4]);
  const map=[];for(let i=0;i<N;i++)map.push((i*7)%N);B.wr(MB.MAP,map);
@@ -2753,18 +2801,19 @@ function labPanel(){const opts=FORGE.map(f=>`<option value="${f[0]}">${f[1]}</op
  $('#lCopy').onclick=()=>{const t=$('#lO').value;if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>toast('Скопировано'));};
  hint();run();}
 function dataPanel(){openD('Датасеты и обучение',`
- <div class="note">Словарь и n-граммы строятся из всех слов обоих корпусов. Токенизатор учится на объединении EN+RU, модель — на двух потоках с раздельной валидацией. Статистика ядра формирует признаки для гейта экспертов.</div>
- <div class="fl" style="margin-top:10px"><button class="b go" id="dT">▶ Токенизатор</button><button class="b ai" id="dN">▶ Модель</button>
+ <div class="note">При загрузке ядро автоматически строит словари и n-граммы, фиксирует BPE-словарь и обучает веса до сходимости. Импорт новой литературы обновляет словарь и предлагает дообучить те же веса без пересборки токенов; после дообучения сходимость проверяется заново.</div>
+ <div class="fl" style="margin-top:10px"><button class="b go" id="dT">✓ Токенизатор зафиксирован</button><button class="b ai" id="dN">▶ Обучить модель</button>
  <button class="b s" id="dS">■ Стоп</button><button class="b s" id="dC">⟳ Калибровка</button><button class="b s" id="dB">Мост 43</button></div>
  <div class="hr"></div><div class="bar ai"><i id="dBar"></i></div><div class="kpi" id="dK" style="margin-top:9px"></div>
  <div class="hr"></div><label class="lb">Журнал слияний</label>
  <div class="tw" style="max-height:170px"><table><thead><tr><th>#</th><th>пара</th><th>частота</th><th>токен</th></tr></thead><tbody id="dM"></tbody></table></div>
  <div class="hr"></div><div class="g2">
- <div class="kpi" style="grid-template-columns:1fr"><div><div class="v">${nf(LM.words[0].length)}</div><div class="k">EN слов · ${nf(CORP_EN.replace(/\s/g,'').length)} симв</div></div></div>
- <div class="kpi" style="grid-template-columns:1fr"><div><div class="v">${nf(LM.words[1].length)}</div><div class="k">RU слов · ${nf(CORP_RU.replace(/\s/g,'').length)} симв</div></div></div></div>
+ <div class="kpi" style="grid-template-columns:1fr"><div><div class="v" id="dEnWords">${nf(LM.words[0].length)}</div><div class="k" id="dEnChars">EN слов · ${nf(corpusText(0).replace(/\s/g,'').length)} симв</div></div></div>
+ <div class="kpi" style="grid-template-columns:1fr"><div><div class="v" id="dRuWords">${nf(LM.words[1].length)}</div><div class="k" id="dRuChars">RU слов · ${nf(corpusText(1).replace(/\s/g,'').length)} симв</div></div></div></div>
  <div class="hr"></div><div class="drop" id="dDrop"><b style="font-family:var(--disp);font-size:13px;color:var(--cream)">Перетащите .txt</b>
- <div style="font-family:var(--mono);font-size:10px;color:var(--mut2);margin-top:4px">или нажмите · язык авто · слова в словарь и n-граммы</div></div>
+ <div style="font-family:var(--mono);font-size:10px;color:var(--mut2);margin-top:4px">или нажмите · язык авто · словарь и n-граммы; BPE-ID остаются фиксированными</div></div>
  <input type="file" id="dF" accept=".txt,text/plain" multiple style="display:none"><div id="dX" style="margin-top:9px"></div>`);
+ lockTrainingControls();
  const upd=()=>{const t=TOK.get();
   H('dK',[['Словарь ток.',nf(t.vocab.length)],['Слияний',BPE.merges.length],['Эпох',NN.epochs]]
    .map(x=>`<div><div class="v">${x[1]}</div><div class="k">${x[0]}</div></div>`).join(''));
@@ -2773,25 +2822,55 @@ function dataPanel(){openD('Датасеты и обучение',`
    <td style="color:var(--cream)">${esc(m.a)}+${esc(m.b)}</td><td style="color:var(--amber)">${m.c}</td>
    <td style="color:var(--acid)">${esc(m.out.replace('</w>','▁'))}</td></tr>`).join('')||'<tr><td colspan="4" class="none">—</td></tr>');};
  upd();
- $('#dT').onclick=()=>{jobStart('BPE',BPE.fit(),()=>{TOK.active='bpe';NN.build();upd();UI.tok();UI.nn();toast('BPE готов');});};
- $('#dN').onclick=()=>{if(!TOK.get().vocab.length){toast('Сначала токенизатор');return;}if(!NN.m)NN.build();
-  jobStart('обучение',NN.train(),()=>{upd();UI.nn();UI.moe();});};
+ $('#dT').onclick=fitTok;
+ $('#dN').onclick=()=>{if(!NN.m){toast('Модель ещё создаётся при запуске ядра');return;}
+  if(NN.frozen||NN.training){toast(NN.frozen?'Модель заморожена после сходимости':'Обучение уже выполняется');return;}
+  jobStart('обучение',trainToConvergence(),()=>{trainingDone();upd();});};
  $('#dS').onclick=()=>{jobStop();toast('Остановлено');};
  $('#dC').onclick=()=>{NN.calibrate();upd();toast('Калибровка измерена');};
  $('#dB').onclick=()=>{jobStart('мост',probeAllJob(),()=>{upd();UI.bridge();});};
  const drop=$('#dDrop'),file=$('#dF');
- const add=(t,name)=>{const l=langOf(t),ws=norm(t,l).split(/\s+/).filter(w=>w.length>1&&w.length<19);
-  LM.words[l]=Array.from(new Set(LM.words[l].concat(ws)));LM.build();UI.bridge();UI.hero();
-  const el=$('#dX');if(el)el.insertAdjacentHTML('beforeend',`<div class="kpi" style="grid-template-columns:1fr;margin-bottom:6px"><div><div class="v">${nf(t.length)}</div><div class="k">${esc(name)} · ${l?'RU':'EN'} · +${ws.length} слов</div></div></div>`);
-  upd();Engine.rescore();};
+ const addBatch=(items,failures=[])=>{
+  if(!NN.m){toast('Дождитесь завершения инициализации модели');return;}
+  if(NN.training){toast('Дождитесь окончания обучения или остановите его перед импортом');return;}
+  const pending=[IMPORTED_CORPORA[0].slice(),IMPORTED_CORPORA[1].slice()],accepted=[];
+  for(const item of items){const text=String(item.text||'').trim(),l=langOf(text),words=norm(text,l).split(/\s+/).filter(w=>w.length>1&&w.length<19);
+   if(!words.length){failures.push(item.name+' (нет текста EN/RU)');continue;}
+   pending[l].push(text);accepted.push({text,name:item.name,lang:l,words:words.length});}
+  if(!accepted.length){if(failures.length)toast('Не добавлено: '+failures.join(', '));return;}
+  const encoder=new TextEncoder();
+  for(const l of[0,1])if(encoder.encode(corpusText(l,pending)).length>=1_000_000)
+   throw new Error((l?'RU':'EN')+' корпус превышает лимит WASM');
+  for(const l of[0,1])IMPORTED_CORPORA[l].push(...pending[l].slice(IMPORTED_CORPORA[l].length));
+  if(NN.trainingStarted){NN.frozen=false;NN.bestVal=Infinity;NN.staleEpochs=0;NN.lrTotal=0;}
+  Engine.run=false;if(Engine.raf)cancelAnimationFrame(Engine.raf);
+  LM.build();TOK.fitAll();refreshCoreCorpora();UI.bridge();
+  NN.corpusTokens=NN.streams().reduce((s,x)=>s+x.train.length+x.val.length,0);
+  lockTrainingControls();
+  T('dEnWords',nf(LM.words[0].length));T('dEnChars','EN слов · '+nf(corpusText(0).replace(/\s/g,'').length)+' симв');
+  T('dRuWords',nf(LM.words[1].length));T('dRuChars','RU слов · '+nf(corpusText(1).replace(/\s/g,'').length)+' симв');
+  const el=$('#dX');
+  if(el)for(const item of accepted)el.insertAdjacentHTML('beforeend',`<div class="kpi" style="grid-template-columns:1fr;margin-bottom:6px"><div><div class="v">${nf(item.text.length)}</div><div class="k">${esc(item.name)} · ${item.lang?'RU':'EN'} · ${item.words} слов</div></div></div>`);
+  UI.tok();UI.nn();UI.moe();UI.hero();upd();Engine.rescore();
+  toast('Корпус добавлен · токены и веса сохранены'+(NN.trainingStarted?' · запуск «Обучить модель» продолжит веса на новых данных':' · модель автоматически обучится после инициализации')+(failures.length?' · ошибки чтения: '+failures.join(', '):''));
+ };
+ const readFiles=files=>{
+  const list=Array.from(files||[]);if(!list.length)return;
+  const items=new Array(list.length),failures=new Array(list.length);let completed=0;
+  const finish=()=>{if(completed!==list.length)return;
+   try{addBatch(items.filter(Boolean),failures.filter(Boolean));}catch(error){toast('Корпус не добавлен: '+error.message);}};
+  list.forEach((f,i)=>{const r=new FileReader();
+   r.onload=()=>{items[i]={text:String(r.result||''),name:f.name};completed++;finish();};
+   r.onerror=()=>{failures[i]=f.name;completed++;finish();};
+   r.onabort=()=>{failures[i]=f.name+' (отменено)';completed++;finish();};
+   try{r.readAsText(f,'utf-8');}catch(error){failures[i]=f.name+' ('+error.message+')';completed++;finish();}});
+ };
  drop.onclick=()=>file.click();
- file.onchange=e=>{const fs=Array.from(e.target.files||[]);let d=0;
-  fs.forEach(f=>{const r=new FileReader();r.onload=()=>{add(String(r.result||''),f.name);if(++d===fs.length)toast('Корпуса добавлены');};r.readAsText(f,'utf-8');});e.target.value='';};
+ file.onchange=e=>{readFiles(e.target.files);e.target.value='';};
  ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('hot');}));
  ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('hot');}));
  drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('hot');
-  Array.from((e.dataTransfer&&e.dataTransfer.files)||[]).forEach(f=>{const r=new FileReader();
-   r.onload=()=>{add(String(r.result||''),f.name);toast('Корпус добавлен');};r.readAsText(f,'utf-8');});});}
+  readFiles((e.dataTransfer&&e.dataTransfer.files)||[]);});}
 /* ═══════════════ БАТАРЕЯ ВЗЛОМА ═══════════════ */
 const BAT=[['keysub','KEYWORD','sub',0,false],['sub','','sub',0,false],['caesar','13','shift',0,false],
 ['affine','5,8','shift',0,false],['atbash','','shift',0,false],['xor32','9','shift',1,false],
@@ -2836,7 +2915,7 @@ function* batteryJob(){
  bootStep('батарея взлома',ok>=rows.length-3,ok+'/'+rows.length+' точных');
  log('Батарея',ok+'/'+rows.length+' точных восстановлений',ok>=rows.length-3?'ok':'warn');
  toast('Батарея: '+ok+'/'+rows.length);}
-/* ═══════════════ SELF-TEST 76 ═══════════════ */
+/* ═══════════════ SELF-TEST 78 ═══════════════ */
 function* testJob(){const R=[];
  const add=(n,ok,note)=>{R.push({n,ok:!!ok,note:note||''});
   H('testBody',R.map(t=>`<tr style="cursor:default"><td>${esc(t.n)}</td><td style="color:var(--mut)">${esc(t.note)}</td><td><span class="badge ${t.ok?'':'bad'}">${t.ok?'PASS':'FAIL'}</span></td></tr>`).join(''));
@@ -2850,6 +2929,25 @@ function* testJob(){const R=[];
  const good=judge(toIdx(S_EN,0),0,null,false);
  add('Открытый текст: все ворота пройдены',good.solved,'покрытие '+Math.round(good.cov*100)+'% · длинные '+Math.round(good.long*100)+'% · 3-гр '+Math.round(good.tri*100)+'%');
  add('Открытый текст: уверенность > 85',good.conf>85,good.conf.toFixed(1));
+ const batchGood=evalCandidateBatch([{txt:toIdx(S_EN,0),isPf:false,pfKey:null}],0)[0];
+ add('Пакетная переоценка совпадает с общими воротами',batchGood.solved===good.solved&&batchGood.gDict===good.gDict&&
+  batchGood.gTri===good.gTri&&Math.abs(batchGood.conf-good.conf)<1e-9,String(batchGood.solved)+' · '+batchGood.conf.toFixed(1));
+ const highlighted=UI.seg(toIdx(S_EN,0),0,good.segs);
+ add('Подсветка слов возвращает сегменты',good.list.length>0&&/<span class="W">/.test(highlighted),good.list.length+' слов · '+good.segs.length+' сегментов');
+ for(const l of[0,1]){
+  const source=norm(NAT[l],l),ids=BPE.encode(source,l);
+  add('BPE round-trip '+(l?'RU':'EN'),BPE.decode(ids)===source&&ids.every(id=>id>0&&id<BPE.vocab.length),
+   ids.length+' токенов · '+BPE.vocab.length+' в словаре');
+ }
+ add('Словарь и слияния BPE зарегистрированы в WASM',
+  BPE.vocab.length>0&&cw('tok_vocab')===BPE.vocab.length&&cw('tok_merges')===BPE.merges.length,
+  cw('tok_vocab')+' ID · '+cw('tok_merges')+' слияний');
+ add('Размер модели совпадает с фиксированным BPE',!!NN.m&&NN.m.V===BPE.vocab.length,
+  NN.m?NN.m.V+' ID модели / '+BPE.vocab.length+' токенов':'модель ещё не собрана');
+ const charTok=TOK.reg.char;charTok.fit();
+ const enChar=charTok.encode('a',0)[0],ruChar=charTok.encode('я',1)[0];
+ add('Символьный словарь: EN/RU ID не пересекаются',enChar>0&&ruChar>0&&enChar!==ruChar&&
+  charTok.decode([enChar])==='a'&&charTok.decode([ruChar])==='я','EN '+enChar+' · RU '+ruChar+' · UNK '+charTok.vocab[0]);
  const noise=[];for(let i=0;i<S_EN.length;i++)noise.push((i*17+11)%26);
  const bad=judge(noise,0,null,false);add('Случайный шум провален',!bad.solved,bad.conf.toFixed(1)+' · покрытие '+Math.round(bad.cov*100)+'%');
  const sh=judge(shuffle(toIdx(S_EN,0),20261210),0,null,false);add('Перемешанный Fisher–Yates провален',!sh.solved,sh.conf.toFixed(1)+' · 3-гр '+Math.round(sh.tri*100)+'%');
@@ -2924,14 +3022,19 @@ function bind(){
  const scale={lam:100,lr:1000,wd:1000,clip:10,bal:100,zl:1000,target:100};
  SL.forEach(sp=>{const id=sp[0],key=sp[1],fmt=sp[2],e=$('#s_'+id);if(!e)return;
   const u=()=>{const v=+e.value;CFG[key]=scale[id]?v/scale[id]:v;T('l_'+id,fmt(v));};
-  e.oninput=()=>{u();
+  e.oninput=()=>{
+   if((NN.m&&['d','e','k','vocab'].includes(id))||(NN.trainingStarted&&['win','lam','ep','lr','wd','warm','clip','accum','bal','zl'].includes(id))){
+    const v=scale[id]?Math.round(CFG[key]*scale[id]):CFG[key];e.value=v;T('l_'+id,fmt(v));
+    toast(NN.trainingStarted?'Параметры обучения зафиксированы до перезагрузки':'Токенизатор и архитектура модели уже зафиксированы');return;
+   }
+   u();
    if(['cov','long','aw','pass','ngate','nw','wq','peel'].indexOf(key)>=0)Engine.rescore();
-   if(['d','e','k'].indexOf(key)>=0&&TOK.get().vocab.length){NN.build();UI.nn();UI.moe();}
    if(key==='target')UI.loss();if(key==='lr'||key==='warm')UI.lr();};u();});
  const TG=[['g_rope','rope'],['g_ffn','ffn'],['g_sparse','sparse'],['g_feat','feat'],['g_ngate','ngateOn'],['g_ema','ema'],
   ['g_hi','hi'],['g_esc','esc'],['g_desc','desc']];
  TG.forEach(tp=>{const e=$('#'+tp[0]);if(!e)return;
-  e.onclick=()=>{CFG[tp[1]]=!CFG[tp[1]];e.classList.toggle('on',CFG[tp[1]]);beep(CFG[tp[1]]?820:420,.04,'square',.03);
+ e.onclick=()=>{if(NN.trainingStarted&&['rope','ffn','sparse','feat','ema'].includes(tp[1])){toast('Параметры обучения зафиксированы до перезагрузки');return;}
+  CFG[tp[1]]=!CFG[tp[1]];e.classList.toggle('on',CFG[tp[1]]);beep(CFG[tp[1]]?820:420,.04,'square',.03);
    if(tp[1]==='hi'&&Engine.last)UI.verdict(Engine.last);
    if(tp[1]==='feat')UI.feat();
    if(['rope','ffn','sparse','ngateOn'].indexOf(tp[1])>=0){UI.nn();Engine.rescore();}};});
@@ -2957,7 +3060,7 @@ function bind(){
  $('#pForge').onclick=forgePanel;$('#pLab').onclick=labPanel;$('#pData').onclick=dataPanel;
  $('#dClose').onclick=closeD;$('#scrim').onclick=closeD;
  $('#bTrain').onclick=trainNN;$('#bTrain2').onclick=trainNN;
- $('#bStopAI').onclick=()=>{jobStop();toast('Остановлено');};
+ $('#bStopAI').onclick=()=>{jobStop();UI.state('готов');T('stMsg','обучение остановлено оператором');toast('Остановлено');};
  $('#bWReset').onclick=()=>{NN.resetWeights();UI.nn();UI.moe();};
  $('#bWExport').onclick=()=>{const o=NN.exportWeights();if(!o){toast('Модель не собрана');return;}
   dl(new Blob([JSON.stringify(o)],{type:'application/json'}),'cipherlab-weights.json');toast('Веса выгружены');};
@@ -2976,8 +3079,7 @@ function bind(){
  $('#bCal').onclick=()=>{NN.calibrate();toast('Калибровка измерена');};
  $('#bCmp').onclick=()=>{if(!NN.m){toast('Модель не собрана');return;}UI.cmp();};
  $('#bFitTok').onclick=fitTok;
- $('#tokKind').onchange=()=>{TOK.active=$('#tokKind').value;CFG.tok=TOK.active;
-  const t=TOK.get();if(t.fit&&t.id!=='bpe')t.fit();NN.build();UI.tok();UI.nn();};
+ $('#tokKind').onchange=()=>{$('#tokKind').value=TOK.active;toast('Токенизатор зафиксирован до перезагрузки страницы');};
  $('#tokIn').oninput=()=>UI.tok();
  $('#bProbeAll').onclick=()=>jobStart('мост',probeAllJob(),()=>UI.bridge());
  $('#bFeat').onclick=()=>{Feat.compute(Engine.ct,Engine.lang);UI.feat();toast('16 признаков пересчитаны ядром');};
@@ -2992,9 +3094,12 @@ function bind(){
  $('#bBattery').onclick=()=>jobStart('батарея',batteryJob());
  $('#bTests').onclick=()=>{showTab('test');jobStart('тесты',testJob());};
  $('#bTests2').onclick=()=>jobStart('тесты',testJob());
- $('#bReset').onclick=()=>{Object.assign(CFG,{budget:30,depth:3,pass:72,cov:75,long:50,aw:45,peel:26,rest:12,iter:6000,temp:20,
-  sweep:10,polish:6,dic:14,top:10,wq:42,wb:65,pfkey:12,maxk:14,sq:60,d:16,E:6,k:2,win:32,vocab:320,ngate:45,nw:30,lam:1,ctl:80,
-  ep:8,lr:.012,wd:.02,warm:40,clip:1,accum:2,bal:.9,zl:.02,target:2.3});
+ $('#bReset').onclick=()=>{if(NN.trainingStarted){toast('Параметры обучения зафиксированы до перезагрузки');return;}
+  const fixed=NN.m?{d:NN.m.d,E:NN.m.E,k:NN.m.k,vocab:CFG.vocab}:null;
+  Object.assign(CFG,{budget:30,depth:3,pass:72,cov:75,long:50,aw:45,peel:26,rest:12,iter:6000,temp:20,
+  sweep:10,polish:6,dic:14,top:10,wq:42,wb:65,pfkey:12,maxk:14,sq:60,d:16,E:6,k:2,win:32,vocab:2048,ngate:45,nw:30,lam:1,ctl:80,
+  ep:30,lr:.012,wd:.02,warm:40,clip:1,accum:2,bal:.9,zl:.02,target:2.3});
+  if(fixed)Object.assign(CFG,fixed);
   SL.forEach(sp=>{const e=$('#s_'+sp[0]);if(!e)return;const id=sp[0],key=sp[1];
    e.value=scale[id]?Math.round(CFG[key]*scale[id]):CFG[key];e.dispatchEvent(new Event('input'));});
   Engine.rescore();toast('Параметры сброшены');};
@@ -3048,25 +3153,28 @@ function boot(){
   bootStep('лексикон → память',true,nf(lexCount)+' слов Rust · '+out.length+' Б');
   const trained=cw('train');
   bootStep('train() в WASM',trained>0,nf(trained)+' слов обучено');
+  for(const l of[0,1])cw('set_ref',l,LM.refT[l],LM.refQ[l]);
   bootStep('модели n-грамм',LM.nq[0]>3000,nf(LM.nq[0]+LM.nq[1])+' 4-грамм · '+LM.nb+' биграмм Playfair');
   cw('srand',20261210);cw('langN',0);cw('langN',1);cw('triB',0);cw('triB',1);
   cw('zero',MB.T2,64);cw('cpy',MB.T1,MB.LEX,64);cw('eqbuf',MB.T1,MB.LEX,64);
   cw('fact',6);cw('md',-5,26);cw('minv',7,26);cw('lnf',2.718);cw('rnd');cw('rndn',26);cw('rndf');
-  TOK.active='bpe';TOK.fitAll();BPE.vocab=['∅'];BPE.map=new Map([['∅',0]]);
+  TOK.active='bpe';TOK.locked=true;TOK.fitAll();BPE.vocab=['∅'];BPE.map=new Map([['∅',0]]);
   Strat.reset();bind();
   T('tCore','ядро '+(Bridge.bytes.length/1024).toFixed(1)+' КБ · '+Bridge.ex.length);$('#tCore').className='tag ok';
   UI.bridge();UI.tok();UI.nn();UI.moe();UI.stages();UI.cands();UI.climb();UI.feat();UI.layers();UI.meth();UI.anneal();UI.hero();
   log('Ядро',Bridge.bytes.length+' Б · '+Bridge.ex.length+' экспортов · '+Bridge.ms.toFixed(1)+' мс','ok');
   log('Словарь','EN '+LM.words[0].length+' · RU '+LM.words[1].length+' слов · ДП-сегментация','ok');
-  loadEx('keysub');UI.state('готов');T('stMsg','ядро готово · строю токенизатор');
+  loadEx('keysub');UI.state('готов');T('stMsg','ядро готово · строю фиксированный токенизатор и модель');
   setTimeout(()=>{jobStart('мост',probeAllJob(),()=>{UI.bridge();
-   jobStart('BPE',BPE.fit(),()=>{TOK.active='bpe';NN.build();UI.tok();
+   jobStart('BPE',BPE.fit(),()=>{TOK.active='bpe';storeTokenizerInWasm();NN.build();lockTrainingControls();UI.tok();
+    bootStep('токенизатор WASM',cw('tok_vocab')===BPE.vocab.length,
+     cw('tok_vocab')+' ID · '+cw('tok_merges')+' слияний · EN/RU');
     bootStep('линейное внимание + MoE',!!NN.m,NN.m?nf(NN.m.params)+' параметров · d='+NN.m.d+' · top-'+NN.m.k+'/'+NN.m.E:'—');
     Engine.start();
-    setTimeout(()=>{jobStart('обучение',NN.train(),()=>{NN.expertStats();UI.nn();UI.moe();
-     bootStep('обучение модели',NN.trained,NN.epochs+' эпох · loss '+(NN.hist.length?NN.hist[NN.hist.length-1].tr[0].toFixed(3):'—')+' · '+NN.ms.toFixed(0)+' мс');
-     UI.cmp();Engine.rescore();
-     setTimeout(()=>jobStart('тесты',testJob()),300);});},400);});});},80);
+    T('stMsg','ядро готово · обучаю встроенные словари и фиксированную модель до сходимости');
+    UI.nn();UI.moe();UI.cmp();
+    jobStart('обучение',trainToConvergence(),trainingDone);
+   });});},80);
  }catch(e){T('tCore','ядро: ошибка');$('#tCore').className='tag bad';UI.state('сбой');T('stMsg',String(e.message||e));
   bootStep('сбой инициализации',false,String(e.message||e));
   H('vText','<span style="color:var(--err)">Ошибка инициализации: '+esc(String(e.message||e))+'</span>');console.error(e);}}
