@@ -1,0 +1,28 @@
+warning: variable `bal` is assigned to, but never used
+    --> lib.rs:1258:13
+     |
+1258 |         let mut bal = 0f32;
+     |             ^^^^^^^
+     |
+     = note: consider using `_bal` instead
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `bal` is never read
+    --> lib.rs:1265:9
+     |
+1265 |         bal *= NM.bal * e as f32;
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = help: maybe it is overwritten before being read?
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `bal` is never read
+    --> lib.rs:1262:13
+     |
+1262 |             bal += dd*dd;
+     |             ^^^^^^^^^^^^
+     |
+     = help: maybe it is overwritten before being read?
+
+warning: 3 warnings emitted
+

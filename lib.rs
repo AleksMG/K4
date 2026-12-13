@@ -259,8 +259,8 @@ pub extern "C" fn rnd() -> i32 {
 #[no_mangle] pub extern "C" fn eqbuf(a: i32, b: i32, n: i32) -> i32 {
     unsafe { for i in 0..n as usize { if rd8(a as usize + i) != rd8(b as usize + i) { return 0; } } } 1
 }
-#[no_mangle] pub extern "C" fn lnf(x: f64) -> f64 { if x <= 0.0 { -700.0 } else { x.ln() } }
-#[no_mangle] pub extern "C" fn expf(x: f64) -> f64 { if x < -700.0 { 0.0 } else if x > 700.0 { f64::MAX } else { x.exp() } }
+#[no_mangle] pub extern "C" fn log_f64(x: f64) -> f64 { if x <= 0.0 { -700.0 } else { x.ln() } }
+#[no_mangle] pub extern "C" fn exp_f64(x: f64) -> f64 { if x < -700.0 { 0.0 } else if x > 700.0 { f64::MAX } else { x.exp() } }
 
 #[no_mangle]
 pub extern "C" fn ioc(ptr: i32, n: i32, nn: i32) -> f64 {
@@ -1255,14 +1255,11 @@ pub extern "C" fn net_pass(ids_off: u32, n: i32, train: i32, sur_off: u32) -> i3
             if sur_off != 0 { fs(sur_off as usize + t*4, -lp); }
         }
         ce /= m as f32;
-        let mut bal = 0f32;
         for j in 0..e {
             let p = fg(NM.gsum + j*4)/m as f32;
             let dd = p - 1.0/e as f32;
-            bal += dd*dd;
             fs(NM.balg + j*4, 2.0*NM.bal*e as f32*dd/m as f32);
         }
-        bal *= NM.bal * e as f32;
         let _ = NM.zlc * lse_s / m as f32;
         if train == 0 { return (ce as f64 * 1e6) as i32; }
         for i in 0..d*d { fs(NM.ds + i*4, 0.0); }
