@@ -9,6 +9,8 @@
 // ═══════════════ АРЕНА ═══════════════
 
 const ARENA_SIZE: usize = 32 * 1024 * 1024;
+const MAX_ATTACK_LEN: usize = 16_384;
+const MAX_CRIB_LEN: usize = 128;
 
 pub const RAW: usize = 0;
 pub const CT: usize = 40_960;
@@ -77,6 +79,10 @@ static mut NQ: [u32; 2] = [0; 2];
 #[inline] unsafe fn fs(o: usize, v: f32) { (ap().add(o) as *mut f32).write_unaligned(v); }
 #[inline] unsafe fn rd64(o: usize) -> f64 { (cp().add(o) as *const f64).read_unaligned() }
 #[inline] unsafe fn wr64(o: usize, v: f64) { (ap().add(o) as *mut f64).write_unaligned(v); }
+#[inline] fn arena_range(off: u32, len: usize) -> bool {
+    let start = off as usize;
+    start <= ARENA_SIZE && len <= ARENA_SIZE - start
+}
 
 #[inline] fn az(l: i32) -> usize { if l == 1 { NRU } else { NEN } }
 #[inline] fn tbl_t(l: i32) -> usize { if l == 1 { TBL_TRU } else { TBL_TEN } }
@@ -85,6 +91,15 @@ static mut NQ: [u32; 2] = [0; 2];
 #[inline] fn txt_off(l: i32) -> usize { if l == 1 { TXT_RU } else { TXT_EN } }
 #[inline] fn clamp01(x: f64) -> f64 { if x < 0.0 { 0.0 } else if x > 1.0 { 1.0 } else { x } }
 #[inline] fn imod(a: i32, n: i32) -> i32 { if n == 0 { 0 } else { ((a % n) + n) % n } }
+#[inline] fn score_cmp_desc(a: f64, b: f64) -> std::cmp::Ordering {
+    match (a.is_finite(), b.is_finite()) {
+        (true, false) => std::cmp::Ordering::Less,
+        (false, true) => std::cmp::Ordering::Greater,
+        _ if a.is_nan() && !b.is_nan() => std::cmp::Ordering::Greater,
+        _ if !a.is_nan() && b.is_nan() => std::cmp::Ordering::Less,
+        _ => b.total_cmp(&a),
+    }
+}
 
 fn lower_char(c: char, lang: i32) -> i32 {
     if lang == 1 {
@@ -2012,7 +2027,7 @@ fn ioc_from_counts(counts: &[u32], n: usize) -> f64 {
 }
 
 struct Atk {
-    ct: Vec<u8>, lang: i32, cands: Vec<Cand>, best: Option<Cand>,
+    ct: Vec<u8>, lang: i32, crib: Vec<u8>, cands: Vec<Cand>, best: Option<Cand>,
     trace: Vec<f64>, names: Vec<u8>, pool: Vec<(f64, Vec<u8>)>,
     iters: u64, restarts: u32, best_score: f64,
     stage: usize, order: [usize; 8], sub: usize, cursor: usize, done: bool,
@@ -2034,7 +2049,7 @@ unsafe fn push_cand(a: &mut Atk, c: Cand, top: usize) {
         return;
     }
     a.cands.push(c);
-    a.cands.sort_by(|x,y| y.score.partial_cmp(&x.score).unwrap_or(std::cmp::Ordering::Equal));
+    a.cands.sort_by(|x,y| score_cmp_desc(x.score, y.score));
     let mut kept = [0usize; 9];
     let cap = top.max(1);
     a.cands.retain(|candidate| {
@@ -2048,12 +2063,31 @@ unsafe fn push_cand(a: &mut Atk, c: Cand, top: usize) {
 #[no_mangle]
 pub extern "C" fn attack_start(ct_off: u32, n: u32, lang: i32) -> i32 {
     unsafe {
+        if lang != 0 && lang != 1 { return -1; }
+        if n == 0 || n as usize > MAX_ATTACK_LEN { return -2; }
+        if !arena_range(ct_off, n as usize) { return -3; }
         let ct = core::slice::from_raw_parts(cp().add(ct_off as usize), n as usize).to_vec();
-        RNG = if n == 0 { 1 } else { n.wrapping_mul(2654435761).wrapping_add(12345) };
+        RNG = n.wrapping_mul(2654435761).wrapping_add(12345);
         let order = attack_order(&ct, lang);
-        ATK = Some(Atk { ct, lang, cands: Vec::new(), best: None, trace: Vec::new(),
+        ATK = Some(Atk { ct, lang, crib: Vec::new(), cands: Vec::new(), best: None, trace: Vec::new(),
             names: Vec::new(), pool: Vec::new(), iters: 0, restarts: 0, best_score: -1e18,
             stage: 0, order, sub: 0, cursor: 0, done: false });
+        0
+    }
+}
+#[no_mangle]
+pub extern "C" fn attack_set_crib(crib_off: u32, n: u32) -> i32 {
+    unsafe {
+        if n as usize > MAX_CRIB_LEN { return -1; }
+        if !arena_range(crib_off, n as usize) { return -2; }
+        let a = match ATK.as_mut() { Some(x) => x, None => return -3 };
+        if n as usize > a.ct.len() { return -4; }
+        let mut crib = Vec::with_capacity(n as usize);
+        for &c in core::slice::from_raw_parts(cp().add(crib_off as usize), n as usize) {
+            if !c.is_ascii_uppercase() { return -5; }
+            crib.push(c - b'A');
+        }
+        a.crib = crib;
         0
     }
 }
@@ -2126,8 +2160,7 @@ pub extern "C" fn cand_batch(out: u32, capacity: i32) -> i32 {
             if !selected.contains(&i) { selected.push(i); }
         }
         selected.sort_by(|&x, &y| {
-            a.cands[y].score.partial_cmp(&a.cands[x].score)
-                .unwrap_or(std::cmp::Ordering::Equal)
+            score_cmp_desc(a.cands[x].score, a.cands[y].score)
         });
         let count = selected.len();
         let mut total = 8usize.saturating_add(count.saturating_mul(40));
@@ -2373,40 +2406,50 @@ pub extern "C" fn cand_eval_batch(candidates: u32, ids: u32, lengths: u32, count
     }
 }
 
-unsafe fn stage_shift(a: &mut Atk, top: usize) {
+unsafe fn stage_shift(a: &mut Atk, budget: u64, top: usize) -> bool {
     let nn = az(a.lang) as i32;
     let ct = a.ct.clone();
+    let mut ops = 0u64;
+    let cur = a.cursor;
+    let mut idx = 0usize;
+    macro_rules! emit_shift {
+        ($txt:expr, $name:expr, $key:expr, $kl:expr) => {
+            if idx >= cur {
+                let sc = qsum_buf(&$txt, a.lang);
+                let nm = name_id(a, $name);
+                push_cand(a, Cand{score:sc,txt:$txt.clone(),name:nm,key:$key,kind:1,kl:$kl}, top);
+            }
+            idx += 1;
+            ops += 1;
+            if ops >= budget {
+                a.cursor = idx;
+                return false;
+            }
+        }
+    }
     for k in 0..nn {
         let t: Vec<u8> = ct.iter().map(|&c| imod(c as i32 - k, nn) as u8).collect();
-        let nm = name_id(a, &format!("Цезарь · {}", k));
-        let sc = qsum_buf(&t, a.lang);
-        push_cand(a, Cand{score:sc,txt:t,name:nm,key:vec![k as u8],kind:1,kl:1}, top);
+        emit_shift!(t, &format!("Цезарь · {}", k), vec![k as u8], 1);
     }
     for x in 1..nn {
         let iv = minv(x, nn); if iv == 0 { continue; }
         for b in 0..nn {
             let t: Vec<u8> = ct.iter().map(|&c| imod(iv*(c as i32-b), nn) as u8).collect();
-            let nm = name_id(a, &format!("Аффинный {},{}", x, b));
-            let sc = qsum_buf(&t, a.lang);
-            push_cand(a, Cand{score:sc,txt:t,name:nm,key:vec![x as u8,b as u8],kind:1,kl:2}, top);
+            emit_shift!(t, &format!("Аффинный {},{}", x, b), vec![x as u8,b as u8], 2);
         }
     }
     if nn == 32 {
         for k in 1..32u8 {
             let t: Vec<u8> = ct.iter().map(|&c| c ^ k).collect();
-            let nm = name_id(a, &format!("XOR32 · {}", k));
-            let sc = qsum_buf(&t, a.lang);
-            push_cand(a, Cand{score:sc,txt:t,name:nm,key:vec![k],kind:1,kl:1}, top);
+            emit_shift!(t, &format!("XOR32 · {}", k), vec![k], 1);
         }
     }
     let reversed: Vec<u8> = ct.iter().rev().copied().collect();
-    let nm = name_id(a, "Реверс");
-    let sc = qsum_buf(&reversed,a.lang);
-    push_cand(a, Cand{score:sc,txt:reversed.clone(),name:nm,key:Vec::new(),kind:1,kl:0},top);
+    emit_shift!(reversed.clone(), "Реверс", Vec::new(), 0);
     let reversed_atbash: Vec<u8> = reversed.iter().map(|&c| (nn-1) as u8-c).collect();
-    let nm = name_id(a, "Реверс+Атбаш");
-    let sc = qsum_buf(&reversed_atbash,a.lang);
-    push_cand(a, Cand{score:sc,txt:reversed_atbash,name:nm,key:Vec::new(),kind:1,kl:0},top);
+    emit_shift!(reversed_atbash, "Реверс+Атбаш", Vec::new(), 0);
+    a.cursor = 0;
+    true
 }
 
 unsafe fn stage_trans(a: &mut Atk, budget: u64, dbl: usize, top: usize) -> bool {
@@ -2509,7 +2552,7 @@ unsafe fn stage_poly(a: &mut Atk, budget: u64, maxk: usize, top: usize) -> bool 
                        else { ENF.iter().map(|x| (x/100.0).ln()).collect() };
     let maxl = maxk.min(n/3).max(2);
     let mut pers: Vec<usize> = (1..=maxl).collect();
-    pers.sort_by(|&x,&y| colioc_b(&ct,y,nn).partial_cmp(&colioc_b(&ct,x,nn)).unwrap_or(std::cmp::Ordering::Equal));
+    pers.sort_by(|&x,&y| colioc_b(&ct,y,nn).total_cmp(&colioc_b(&ct,x,nn)));
     let mut ops = 0u64;
     let mut buf = vec![0u8; n];
     let modes = [0i32,1,2,3,6];
@@ -2733,29 +2776,40 @@ unsafe fn stage_auto(a: &mut Atk, budget: u64, top: usize) -> bool {
     true
 }
 
-unsafe fn stage_hill(a: &mut Atk, top: usize) {
-    if a.lang == 1 { return; }
-    let ct = a.ct.clone(); let n = ct.len(); if n < 12 { return; }
+unsafe fn stage_hill(a: &mut Atk, budget: u64, top: usize) -> bool {
+    if a.lang == 1 { return true; }
+    let ct = a.ct.clone(); let n = ct.len(); if n < 12 { return true; }
     let mut buf = vec![0u8; n];
+    let cur = a.cursor;
+    let mut idx = 0usize;
+    let mut ops = 0u64;
     for cr in CRIBS {
         let p: Vec<u8> = cr.iter().map(|&c| c - b'A').collect();
         let nd = p.len()/2;
         for i in 0..nd { for j in i+1..nd {
-            let x1 = p[2*i] as i32; let y1 = p[2*i+1] as i32;
-            let x2 = p[2*j] as i32; let y2 = p[2*j+1] as i32;
-            let iv = minv(imod(x1*y2-x2*y1, 26), 26);
-            if iv == 0 { continue; }
-            let u1 = ct[2*i] as i32; let v1 = ct[2*i+1] as i32;
-            let u2 = ct[2*j] as i32; let v2 = ct[2*j+1] as i32;
-            let k = [imod(iv*(u1*y2-u2*y1),26), imod(iv*(u2*x1-u1*x2),26),
-                     imod(iv*(v1*y2-v2*y1),26), imod(iv*(v2*x1-v1*x2),26)];
-            hill_b(&ct, &k, 1, 26, &mut buf);
-            let sc = qsum_buf(&buf, a.lang);
-            let nm = name_id(a, "Hill · криб");
-            push_cand(a, Cand{score:sc,txt:buf.clone(),name:nm,
-                key:k.iter().map(|&x| x as u8).collect(),kind:5,kl:4}, top);
+            if idx >= cur {
+                let x1 = p[2*i] as i32; let y1 = p[2*i+1] as i32;
+                let x2 = p[2*j] as i32; let y2 = p[2*j+1] as i32;
+                let iv = minv(imod(x1*y2-x2*y1, 26), 26);
+                if iv != 0 {
+                    let u1 = ct[2*i] as i32; let v1 = ct[2*i+1] as i32;
+                    let u2 = ct[2*j] as i32; let v2 = ct[2*j+1] as i32;
+                    let k = [imod(iv*(u1*y2-u2*y1),26), imod(iv*(u2*x1-u1*x2),26),
+                             imod(iv*(v1*y2-v2*y1),26), imod(iv*(v2*x1-v1*x2),26)];
+                    hill_b(&ct, &k, 1, 26, &mut buf);
+                    let sc = qsum_buf(&buf, a.lang);
+                    let nm = name_id(a, "Hill · криб");
+                    push_cand(a, Cand{score:sc,txt:buf.clone(),name:nm,
+                        key:k.iter().map(|&x| x as u8).collect(),kind:5,kl:4}, top);
+                }
+            }
+            idx += 1;
+            ops += 1;
+            if ops >= budget { a.cursor = idx; return false; }
         } }
     }
+    a.cursor = 0;
+    true
 }
 
 unsafe fn dig_score(out: &[u8], letters: &mut [u8], wb: f64) -> f64 {
@@ -2999,7 +3053,7 @@ unsafe fn stage_sub(a: &mut Atk, budget: u64, rest: usize, steps: usize, temp0: 
             if ops >= budget { return false; }
         }
         a.pool.push((lb, lbm));
-        a.pool.sort_by(|x,y| y.0.partial_cmp(&x.0).unwrap_or(std::cmp::Ordering::Equal));
+        a.pool.sort_by(|x,y| score_cmp_desc(x.0, y.0));
         if a.pool.len() > 4 { a.pool.truncate(4); }
         let top0 = a.pool[0].0;
         a.trace.push(top0); a.best_score = top0;
@@ -3040,16 +3094,16 @@ pub extern "C" fn attack_tick(budget: f64, rest: i32, steps: i32, temp: f64, dic
     unsafe {
         let a = match ATK.as_mut() { Some(x) => x, None => return 1 };
         if a.done { return 1; }
-        let bud = budget as u64;
-        let top = top as usize;
+        let bud = if budget.is_finite() { budget.max(1.0).min(10_000_000.0) as u64 } else { 10_000 };
+        let top = top.max(1).min(100) as usize;
         let stage = a.order[a.stage];
         let ok = match stage {
             0 => stage_sub(a, bud, rest as usize, steps as usize, temp, dic, polish as usize, top),
-            1 => { stage_shift(a, top); true }
+            1 => stage_shift(a, bud, top),
             2 => stage_trans(a, bud, dbl as usize, top),
             3 => stage_poly(a, bud, maxk as usize, top),
             4 => stage_auto(a, bud, top),
-            5 => { stage_hill(a, top); true }
+            5 => stage_hill(a, bud, top),
             6 => stage_dig(a, bud, sqn as usize, 12, wb, top),
             7 => { stage_frac(a, top); true }
             _ => true,
@@ -3195,5 +3249,24 @@ pub extern "C" fn enc_test(kind: i32, src: u32, n: u32, dst: u32, key: u32, kl: 
         }
         for (i,&b) in o.iter().enumerate() { wr8(dst as usize+i, b); }
         o.len() as i32
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::score_cmp_desc;
+    use std::cmp::Ordering;
+
+    #[test]
+    fn score_order_is_total_and_places_non_finite_scores_last() {
+        let mut scores = [f64::NAN, f64::INFINITY, 1.0, f64::NEG_INFINITY, 2.0];
+        scores.sort_by(|a, b| score_cmp_desc(*a, *b));
+        assert_eq!(scores[0], 2.0);
+        assert_eq!(scores[1], 1.0);
+        assert!(scores[2].is_infinite());
+        assert!(scores[3].is_infinite());
+        assert!(scores[4].is_nan());
+        assert_eq!(score_cmp_desc(f64::NAN, 1.0), Ordering::Greater);
+        assert_eq!(score_cmp_desc(1.0, f64::NAN), Ordering::Less);
     }
 }

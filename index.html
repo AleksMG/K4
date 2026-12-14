@@ -2189,7 +2189,7 @@ Engine.start=function(){
   try{
    const sliceStart=performance.now();let done=0,stage=0;
    do{
-    done=cw('attack_tick',10000,this.rustRest,this.rustSteps,CFG.temp,CFG.dic,CFG.polish,CFG.top,this.rustMaxk,CFG.sq,this.rustSweep,CFG.wb/100);
+    done=cw('attack_tick',1000,this.rustRest,this.rustSteps,CFG.temp,CFG.dic,CFG.polish,CFG.top,this.rustMaxk,CFG.sq,this.rustSweep,CFG.wb/100);
     this.iters=cw('attack_iters');this.restarts=cw('attack_restarts');stage=cw('attack_stage');
    }while(!done&&performance.now()-sliceStart<8);
    T('iStage',Math.min(stage+1,8)+'/8');T('iTime',(this.spent/1000).toFixed(1)+'с');
