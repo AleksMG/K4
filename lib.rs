@@ -257,21 +257,21 @@ pub extern "C" fn lex_load(off: u32, len: u32) -> i32 {
     }
 }
 
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn lex_count(lang: i32) -> i32 {
     unsafe { if lang == 0 || lang == 1 { LEX_WORDS[lang as usize] as i32 }
              else { (LEX_WORDS[0] + LEX_WORDS[1]) as i32 } }
 }
-#[no_mangle] pub extern "C" fn lex_bytes() -> i32 { unsafe { LEX_USED as i32 } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn lex_bytes() -> i32 { unsafe { LEX_USED as i32 } }
 #[no_mangle] pub extern "C" fn set_ref(lang: i32, t: f64, q: f64) {
     if lang == 0 || lang == 1 { unsafe { REF_T[lang as usize] = t; REF_Q[lang as usize] = q; } }
 }
 
 // ═══════════════ 43 ЭКСПОРТА ═══════════════
 
-#[no_mangle] pub extern "C" fn md(a: i32, b: i32) -> i32 { imod(a, b) }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn md(a: i32, b: i32) -> i32 { imod(a, b) }
 
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn minv(a: i32, n: i32) -> i32 {
     if n <= 0 { return 0; }
     let a = imod(a, n);
@@ -279,27 +279,29 @@ pub extern "C" fn minv(a: i32, n: i32) -> i32 {
     0
 }
 
-#[no_mangle] pub extern "C" fn st(i: i32) -> i32 { unsafe { if i >= 0 && (i as usize) < 64 { STATE[i as usize] } else { 0 } } }
-#[no_mangle] pub extern "C" fn sst(i: i32, v: i32) { unsafe { if i >= 0 && (i as usize) < 64 { STATE[i as usize] = v; } } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn st(i: i32) -> i32 { unsafe { if i >= 0 && (i as usize) < 64 { STATE[i as usize] } else { 0 } } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn sst(i: i32, v: i32) { unsafe { if i >= 0 && (i as usize) < 64 { STATE[i as usize] = v; } } }
 #[no_mangle] pub extern "C" fn srand(s: i32) { unsafe { RNG = if s == 0 { 1 } else { s as u32 }; } }
 
 #[no_mangle]
 pub extern "C" fn rnd() -> i32 {
     unsafe { let mut x = RNG; x ^= x << 13; x ^= x >> 17; x ^= x << 5; RNG = x; (x & 0x7FFF_FFFF) as i32 }
 }
-#[no_mangle] pub extern "C" fn rndn(n: i32) -> i32 { if n <= 0 { 0 } else { rnd() % n } }
-#[no_mangle] pub extern "C" fn rndf() -> f64 { (rnd() as f64) / 2_147_483_648.0 }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn rndn(n: i32) -> i32 { if n <= 0 { 0 } else { rnd() % n } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn rndf() -> f64 { (rnd() as f64) / 2_147_483_648.0 }
 #[no_mangle] pub extern "C" fn langN(l: i32) -> i32 { az(l) as i32 }
-#[no_mangle] pub extern "C" fn triB(l: i32) -> i32 { tbl_t(l) as i32 }
+#[cfg_attr(not(feature = "mini"), no_mangle)]
+#[cfg_attr(feature = "mini", allow(non_snake_case))]
+pub extern "C" fn triB(l: i32) -> i32 { tbl_t(l) as i32 }
 
 #[no_mangle] pub extern "C" fn zero(off: i32, n: i32) { unsafe { for i in 0..n as usize { wr8(off as usize + i, 0); } } }
 #[no_mangle] pub extern "C" fn cpy(dst: i32, src: i32, n: i32) { unsafe { core::ptr::copy(cp().add(src as usize), ap().add(dst as usize), n as usize); } }
-#[no_mangle] pub extern "C" fn fact(n: i32) -> i32 { let mut r = 1i32; for i in 2..=n { r = r.saturating_mul(i); } r }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn fact(n: i32) -> i32 { let mut r = 1i32; for i in 2..=n { r = r.saturating_mul(i); } r }
 #[no_mangle] pub extern "C" fn eqbuf(a: i32, b: i32, n: i32) -> i32 {
     unsafe { for i in 0..n as usize { if rd8(a as usize + i) != rd8(b as usize + i) { return 0; } } } 1
 }
-#[no_mangle] pub extern "C" fn lnf(x: f64) -> f64 { if x <= 0.0 { -700.0 } else { x.ln() } }
-#[no_mangle] pub extern "C" fn exp64(x: f64) -> f64 { if x < -700.0 { 0.0 } else if x > 700.0 { f64::MAX } else { x.exp() } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn lnf(x: f64) -> f64 { if x <= 0.0 { -700.0 } else { x.ln() } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn exp64(x: f64) -> f64 { if x < -700.0 { 0.0 } else if x > 700.0 { f64::MAX } else { x.exp() } }
 
 #[no_mangle]
 pub extern "C" fn ioc(ptr: i32, n: i32, nn: i32) -> f64 {
@@ -336,7 +338,7 @@ pub extern "C" fn ent(ptr: i32, n: i32, nn: i32) -> f64 {
     h
 }
 
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn colioc(ptr: i32, n: i32, l: i32, out: i32, nn: i32) -> f64 {
     if l < 1 || n < 2 { return 0.0; }
     let mut best = 0f64;
@@ -359,7 +361,7 @@ pub extern "C" fn colioc(ptr: i32, n: i32, l: i32, out: i32, nn: i32) -> f64 {
     best
 }
 
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn fried(ptr: i32, n: i32, lang: i32, out: i32) -> f64 {
     let nn = az(lang);
     let ic = ioc(ptr, n, nn as i32);
@@ -582,9 +584,9 @@ pub extern "C" fn train() -> i32 {
     }
 }
 
-#[no_mangle] pub extern "C" fn nq_count(l: i32) -> i32 { unsafe { NQ[l as usize] as i32 } }
-#[no_mangle] pub extern "C" fn floor_t(l: i32) -> f64 { unsafe { FLOOR_T[l as usize] } }
-#[no_mangle] pub extern "C" fn floor_q(l: i32) -> f64 { unsafe { FLOOR_Q[l as usize] } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn nq_count(l: i32) -> i32 { unsafe { NQ[l as usize] as i32 } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn floor_t(l: i32) -> f64 { unsafe { FLOOR_T[l as usize] } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn floor_q(l: i32) -> f64 { unsafe { FLOOR_Q[l as usize] } }
 
 #[no_mangle]
 pub extern "C" fn score(ptr: i32, n: i32, lang: i32) -> f64 {
@@ -600,14 +602,14 @@ pub extern "C" fn score(ptr: i32, n: i32, lang: i32) -> f64 {
     s
 }
 
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn nscore(avg: f64) -> f64 {
     unsafe { let f = FLOOR_T[0]; let r = REF_T[0];
         let d = if r - f > 0.4 { r - f } else { 0.4 };
         clamp01((avg - f) / d) }
 }
 
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn confc(avg: f64, refr: f64, n: i32) -> f64 {
     unsafe { let f = FLOOR_T[0];
         let d = if refr - f > 0.4 { refr - f } else { 0.4 };
@@ -659,7 +661,7 @@ unsafe fn dp_table(b: &[u8], lang: i32) -> (Vec<f64>, Vec<u8>) {
     (best, pick)
 }
 
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn cover(ptr: i32, n: i32, lang: i32) -> f64 {
     if n < 1 { return 0.0; }
     unsafe {
@@ -669,7 +671,7 @@ pub extern "C" fn cover(ptr: i32, n: i32, lang: i32) -> f64 {
     }
 }
 
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn seg(ptr: i32, n: i32, lang: i32, out: i32) -> i32 {
     if n < 1 { return 0; }
     unsafe {
@@ -808,6 +810,10 @@ unsafe fn judge_buf(b: &[u8], lang: i32, out: usize) {
 
 // ═══════════════ ТОКЕНИЗАТОР ═══════════════
 
+#[cfg(not(feature = "mini"))]
+mod tokenization {
+use super::*;
+
 struct Tok { kind: i32, bytes: Vec<u8>, off: Vec<u32>, len: Vec<u32>, map: Vec<(u64,u32)>, ma: Vec<u32>, mb: Vec<u32> }
 static mut TOK: Option<Tok> = None;
 
@@ -817,7 +823,7 @@ fn tkey(s: &[u8]) -> u64 {
     h
 }
 
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn tok_reset(kind: i32) {
     unsafe {
         let mut t = Tok { kind, bytes: Vec::new(), off: Vec::new(), len: Vec::new(), map: Vec::new(), ma: Vec::new(), mb: Vec::new() };
@@ -843,7 +849,7 @@ unsafe fn tok_push(t: &mut Tok, s: &[u8]) -> u32 {
     id
 }
 
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn tok_add(off: u32, len: u32) -> i32 {
     unsafe {
         let s = core::slice::from_raw_parts(cp().add(off as usize), len as usize).to_vec();
@@ -853,7 +859,7 @@ pub extern "C" fn tok_add(off: u32, len: u32) -> i32 {
     }
 }
 
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn tok_merge(a: u32, b: u32) -> i32 {
     unsafe {
         if TOK.is_none() { return -1; }
@@ -870,11 +876,11 @@ pub extern "C" fn tok_merge(a: u32, b: u32) -> i32 {
     }
 }
 
-#[no_mangle] pub extern "C" fn tok_vocab() -> i32 { unsafe { TOK.as_ref().map(|t| t.off.len() as i32).unwrap_or(0) } }
-#[no_mangle] pub extern "C" fn tok_merges() -> i32 { unsafe { TOK.as_ref().map(|t| t.ma.len() as i32).unwrap_or(0) } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn tok_vocab() -> i32 { unsafe { TOK.as_ref().map(|t| t.off.len() as i32).unwrap_or(0) } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn tok_merges() -> i32 { unsafe { TOK.as_ref().map(|t| t.ma.len() as i32).unwrap_or(0) } }
 
 /// Кодирование потока букв (без пробелов) в токены. Пишет i32, возвращает count.
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn tok_encode(ptr: u32, n: u32, out: u32) -> i32 {
     unsafe {
         let t = match TOK.as_mut() { Some(x) => x, None => return 0 };
@@ -912,8 +918,13 @@ pub extern "C" fn tok_encode(ptr: u32, n: u32, out: u32) -> i32 {
         ids.len() as i32
     }
 }
+}
 
 // ═══════════════ СЕТЬ ═══════════════
+
+#[cfg(not(feature = "mini"))]
+mod neural {
+use super::*;
 
 const P_EMB: usize = 0; const P_G1: usize = 1; const P_G2: usize = 2;
 const P_WQ: usize = 3; const P_WK: usize = 4; const P_WV: usize = 5; const P_WO: usize = 6;
@@ -922,8 +933,8 @@ const P_WG: usize = 10; const P_WE: usize = 11; const P_WOUT: usize = 12;
 const P_BO: usize = 13; const P_WF: usize = 14; const P_N: usize = 15;
 
 #[derive(Clone, Copy)]
-struct NetMeta {
-    built: bool, d: usize, v: usize, e: usize, k: usize, ff: usize, f: usize, dc: usize, cap: usize,
+pub(super) struct NetMeta {
+    pub(super) built: bool, d: usize, v: usize, e: usize, k: usize, ff: usize, f: usize, dc: usize, cap: usize,
     params: usize, pbase: usize, gbase: usize, m1base: usize, m2base: usize, embase: usize,
     poff: [usize; P_N],
     xs: usize, hs: usize, us: usize, ys: usize, ns: usize, os: usize,
@@ -931,18 +942,18 @@ struct NetMeta {
     aa: usize, bb: usize, sb: usize, hh: usize, cats: usize,
     pp: usize, gs: usize, eo: usize, pr: usize, lg: usize, idx: usize,
     den: usize, r1: usize, r2: usize, lse: usize, ssel: usize,
-    cos: usize, sin: usize, feat: usize,
+    cos: usize, sin: usize, pub(super) feat: usize,
     s: usize, z: usize, ds: usize, dz: usize, gsum: usize, balg: usize,
     qq: usize, kk: usize, vv: usize, zl: usize, dp: usize, dzl: usize, dcv: usize,
     dl: usize, tmpv: usize, dy: usize, dn: usize, du: usize, dx: usize, dov: usize,
     dnum: usize, da: usize, db: usize, dv: usize, dq: usize, dk: usize, dh: usize,
     dhh: usize, da2: usize, db2: usize, dgs: usize,
     t: u32,
-    use_rope: bool, use_ffn: bool, sparse: bool, use_feat: bool, use_ema: bool,
+    use_rope: bool, use_ffn: bool, sparse: bool, pub(super) use_feat: bool, use_ema: bool,
     lam: f32, bal: f32, zlc: f32, clip: f32, wd: f32,
 }
 
-static mut NM: NetMeta = NetMeta {
+pub(super) static mut NM: NetMeta = NetMeta {
     built: false, d: 0, v: 0, e: 0, k: 0, ff: 0, f: 16, dc: 0, cap: 0, params: 0,
     pbase: 0, gbase: 0, m1base: 0, m2base: 0, embase: 0, poff: [0; P_N],
     xs: 0, hs: 0, us: 0, ys: 0, ns: 0, os: 0, qs: 0, ks: 0, vs: 0, af: 0, bf: 0,
@@ -1042,7 +1053,7 @@ unsafe fn outer(g: usize, dy: usize, x: usize, r: usize, c: usize, s: f32) {
     }
 }
 
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn net_build(d: i32, v: i32, e: i32, k: i32, cap: i32) -> i32 {
     unsafe {
         let d = d as usize; let v = v as usize; let e = e as usize;
@@ -1124,19 +1135,19 @@ pub extern "C" fn net_build(d: i32, v: i32, e: i32, k: i32, cap: i32) -> i32 {
     }
 }
 
-#[no_mangle] pub extern "C" fn net_params() -> i32 { unsafe { if NM.built { NM.params as i32 } else { 0 } } }
-#[no_mangle] pub extern "C" fn net_epochs() -> i32 { unsafe { NN_EPOCHS as i32 } }
-#[no_mangle] pub extern "C" fn net_steps() -> i32 { unsafe { NN_STEPS as i32 } }
-#[no_mangle] pub extern "C" fn net_tokens() -> f64 { unsafe { NN_TOKENS as f64 } }
-#[no_mangle] pub extern "C" fn net_gnorm() -> f64 { unsafe { NN_GNORM } }
-#[no_mangle] pub extern "C" fn net_loss_aux() -> f64 { unsafe { NN_AUX } }
-#[no_mangle] pub extern "C" fn net_lr() -> f64 { unsafe { NN_LR } }
-#[no_mangle] pub extern "C" fn net_trained() -> i32 { unsafe { if NN_TRAINED {1} else {0} } }
-#[no_mangle] pub extern "C" fn net_hot_alloc() -> i32 { 0 }
-#[no_mangle] pub extern "C" fn net_bytes() -> i32 { unsafe { if NM.built { (NM.params * 20) as i32 } else { 0 } } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn net_params() -> i32 { unsafe { if NM.built { NM.params as i32 } else { 0 } } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn net_epochs() -> i32 { unsafe { NN_EPOCHS as i32 } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn net_steps() -> i32 { unsafe { NN_STEPS as i32 } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn net_tokens() -> f64 { unsafe { NN_TOKENS as f64 } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn net_gnorm() -> f64 { unsafe { NN_GNORM } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn net_loss_aux() -> f64 { unsafe { NN_AUX } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn net_lr() -> f64 { unsafe { NN_LR } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn net_trained() -> i32 { unsafe { if NN_TRAINED {1} else {0} } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn net_hot_alloc() -> i32 { 0 }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn net_bytes() -> i32 { unsafe { if NM.built { (NM.params * 20) as i32 } else { 0 } } }
 
 #[no_mangle]
-pub extern "C" fn net_cfg(rope: i32, ffn: i32, sparse: i32, feat: i32, ema: i32,
+pub(super) extern "C" fn net_cfg(rope: i32, ffn: i32, sparse: i32, feat: i32, ema: i32,
                          lam: f64, bal: f64, zl: f64, clip: f64, wd: f64) {
     unsafe {
         NM.use_rope = rope != 0; NM.use_ffn = ffn != 0; NM.sparse = sparse != 0;
@@ -1146,13 +1157,13 @@ pub extern "C" fn net_cfg(rope: i32, ffn: i32, sparse: i32, feat: i32, ema: i32,
     }
 }
 
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn net_feat(off: u32) {
     unsafe { if NM.built { for i in 0..NM.f { fs(NM.feat + i*4, fg(off as usize + i*4)); } } }
 }
 
 #[no_mangle]
-pub extern "C" fn net_pass(ids_off: u32, n: i32, train: i32, sur_off: u32) -> f64 {
+pub(super) extern "C" fn net_pass(ids_off: u32, n: i32, train: i32, sur_off: u32) -> f64 {
     unsafe {
         if !NM.built { return -1.0; }
         let n = n as usize;
@@ -1467,7 +1478,7 @@ pub extern "C" fn net_pass(ids_off: u32, n: i32, train: i32, sur_off: u32) -> f6
     }
 }
 
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn net_probe(gate_out: u32, top_out: u32, n: i32) -> i32 {
     unsafe {
         if !NM.built || n < 3 || n as usize > NM.cap { return -1; }
@@ -1496,7 +1507,7 @@ pub extern "C" fn net_probe(gate_out: u32, top_out: u32, n: i32) -> i32 {
     }
 }
 
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn net_adamw(lr: f64) -> i32 {
     unsafe {
         if !NM.built { return -1; }
@@ -1526,7 +1537,7 @@ pub extern "C" fn net_adamw(lr: f64) -> i32 {
     }
 }
 
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn net_train_window(ids_off: u32, n: i32, lr: f64, accum: i32) -> f64 {
     let ce = net_pass(ids_off, n, 1, 0);
     if ce < 0.0 { return ce; }
@@ -1542,7 +1553,7 @@ pub extern "C" fn net_train_window(ids_off: u32, n: i32, lr: f64, accum: i32) ->
     ce
 }
 
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn net_flush(lr: f64) -> i32 {
     unsafe {
         if !NM.built || NN_MICRO == 0 { return 0; }
@@ -1553,34 +1564,34 @@ pub extern "C" fn net_flush(lr: f64) -> i32 {
     }
 }
 
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn net_epoch_done(tr0: f64, va0: f64, tr1: f64, va1: f64, bal: f64) {
     unsafe {
         NN_EPOCHS += 1; NN_TRAINED = true;
         HIST.extend_from_slice(&[NN_EPOCHS as f64, tr0, va0, tr1, va1, bal, NN_GNORM]);
     }
 }
-#[no_mangle] pub extern "C" fn net_hist_len() -> i32 { unsafe { HIST.len() as i32 } }
-#[no_mangle] pub extern "C" fn net_hist_at(i: i32) -> f64 { unsafe { HIST[i as usize] } }
-#[no_mangle] pub extern "C" fn net_set_cal(lang: i32, refr: f64, salad: f64, shuf: f64, rnd: f64) {
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn net_hist_len() -> i32 { unsafe { HIST.len() as i32 } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn net_hist_at(i: i32) -> f64 { unsafe { HIST[i as usize] } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn net_set_cal(lang: i32, refr: f64, salad: f64, shuf: f64, rnd: f64) {
     unsafe { let b = (lang as usize)*4; CAL[b]=refr; CAL[b+1]=salad; CAL[b+2]=shuf; CAL[b+3]=rnd; }
 }
-#[no_mangle] pub extern "C" fn net_cal(lang: i32, i: i32) -> f64 { unsafe { CAL[(lang as usize)*4 + i as usize] } }
-#[no_mangle] pub extern "C" fn net_gate_ready(lang: i32) -> i32 {
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn net_cal(lang: i32, i: i32) -> f64 { unsafe { CAL[(lang as usize)*4 + i as usize] } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn net_gate_ready(lang: i32) -> i32 {
     unsafe { if !NN_TRAINED { return 0; } let b = (lang as usize)*4;
         if CAL[b+3] - CAL[b] > 0.3 { 1 } else { 0 } }
 }
-#[no_mangle] pub extern "C" fn net_pct(ce: f64, lang: i32) -> f64 {
+#[no_mangle] pub(super) extern "C" fn net_pct(ce: f64, lang: i32) -> f64 {
     unsafe { let b = (lang as usize)*4;
         let span = (CAL[b+3] - CAL[b]).max(0.4);
         clamp01((CAL[b+3] - ce)/span) }
 }
-#[no_mangle] pub extern "C" fn net_export(out: u32) -> i32 {
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn net_export(out: u32) -> i32 {
     unsafe { if !NM.built { return 0; }
         for j in 0..NM.params { fs(out as usize + j*4, fg(NM.pbase + j*4)); }
         NM.params as i32 }
 }
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn net_export_range(start: i32, count: i32, out: u32) -> i32 {
     unsafe {
         if !NM.built || start < 0 || count < 0 { return -1; }
@@ -1590,7 +1601,7 @@ pub extern "C" fn net_export_range(start: i32, count: i32, out: u32) -> i32 {
         count as i32
     }
 }
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn net_grad_export_range(start: i32, count: i32, out: u32) -> i32 {
     unsafe {
         if !NM.built || start < 0 || count < 0 { return -1; }
@@ -1600,7 +1611,7 @@ pub extern "C" fn net_grad_export_range(start: i32, count: i32, out: u32) -> i32
         count as i32
     }
 }
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn net_param_set(index: i32, value: f32) -> i32 {
     unsafe {
         if !NM.built || index < 0 || index as usize >= NM.params { return -1; }
@@ -1608,7 +1619,8 @@ pub extern "C" fn net_param_set(index: i32, value: f32) -> i32 {
         0
     }
 }
-#[no_mangle] pub extern "C" fn net_reset() { unsafe { NM.built = false; NN_TRAINED = false; NN_EPOCHS = 0; NN_MICRO = 0; NN_STEPS = 0; NN_TOKENS = 0; HIST = Vec::new(); } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn net_reset() { unsafe { NM.built = false; NN_TRAINED = false; NN_EPOCHS = 0; NN_MICRO = 0; NN_STEPS = 0; NN_TOKENS = 0; HIST = Vec::new(); } }
+}
 
 // ═══════════════ ПРИМИТИВЫ ШИФРОВ ═══════════════
 
@@ -2075,7 +2087,7 @@ pub extern "C" fn attack_start(ct_off: u32, n: u32, lang: i32) -> i32 {
         0
     }
 }
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn attack_set_crib(crib_off: u32, n: u32) -> i32 {
     unsafe {
         if n as usize > MAX_CRIB_LEN { return -1; }
@@ -2094,12 +2106,12 @@ pub extern "C" fn attack_set_crib(crib_off: u32, n: u32) -> i32 {
 #[no_mangle] pub extern "C" fn attack_done() -> i32 { unsafe { ATK.as_ref().map(|a| if a.done {1} else {0}).unwrap_or(1) } }
 #[no_mangle] pub extern "C" fn attack_stage() -> i32 { unsafe { ATK.as_ref().map(|a| a.stage as i32).unwrap_or(-1) } }
 #[no_mangle] pub extern "C" fn attack_iters() -> f64 { unsafe { ATK.as_ref().map(|a| a.iters as f64).unwrap_or(0.0) } }
-#[no_mangle] pub extern "C" fn attack_restarts() -> i32 { unsafe { ATK.as_ref().map(|a| a.restarts as i32).unwrap_or(0) } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn attack_restarts() -> i32 { unsafe { ATK.as_ref().map(|a| a.restarts as i32).unwrap_or(0) } }
 #[no_mangle] pub extern "C" fn attack_best_score() -> f64 { unsafe { ATK.as_ref().map(|a| a.best_score).unwrap_or(0.0) } }
 #[no_mangle] pub extern "C" fn cand_count() -> i32 { unsafe { ATK.as_ref().map(|a| a.cands.len() as i32).unwrap_or(0) } }
-#[no_mangle] pub extern "C" fn trace_len() -> i32 { unsafe { ATK.as_ref().map(|a| a.trace.len() as i32).unwrap_or(0) } }
-#[no_mangle] pub extern "C" fn trace_at(i: i32) -> f64 { unsafe { ATK.as_ref().map(|a| a.trace[i as usize]).unwrap_or(0.0) } }
-#[no_mangle] pub extern "C" fn name_at(off: u32, out: u32) -> i32 {
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn trace_len() -> i32 { unsafe { ATK.as_ref().map(|a| a.trace.len() as i32).unwrap_or(0) } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn trace_at(i: i32) -> f64 { unsafe { ATK.as_ref().map(|a| a.trace[i as usize]).unwrap_or(0.0) } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn name_at(off: u32, out: u32) -> i32 {
     unsafe {
         let a = match ATK.as_ref() { Some(x) => x, None => return 0 };
         let mut i = off as usize; let mut k = 0usize;
@@ -2140,7 +2152,7 @@ pub extern "C" fn cand_key(i: i32, out: u32, cap: i32) -> i32 {
     }
 }
 
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn cand_batch(out: u32, capacity: i32) -> i32 {
     unsafe {
         if capacity < 8 { return -1; }
@@ -2259,6 +2271,7 @@ pub extern "C" fn verdict(ptr: u32, n: u32, lang: i32, nn_pct: f64, nn_ready: i3
     }
 }
 
+#[cfg(not(feature = "mini"))]
 unsafe fn net_candidate_features(text: &[u8], ptr: usize, lang: i32, out: usize) {
     let n = text.len();
     let nn = az(lang);
@@ -2360,6 +2373,7 @@ unsafe fn net_candidate_features(text: &[u8], ptr: usize, lang: i32, out: usize)
 }
 
 #[no_mangle]
+#[cfg_attr(feature = "mini", allow(unused_mut, unused_variables))]
 pub extern "C" fn cand_eval_batch(candidates: u32, ids: u32, lengths: u32, count: i32, lang: i32,
     nn_enabled: i32, gate_enabled: i32, cov_thr: f64, long_thr: f64, aw_thr: f64,
     ngate_thr: f64, nw: f64, wq: f64, rope: i32, ffn: i32, sparse: i32, feat: i32,
@@ -2370,8 +2384,9 @@ pub extern "C" fn cand_eval_batch(candidates: u32, ids: u32, lengths: u32, count
         let base = candidates as usize;
         let result = out as usize;
         let stride = 400usize;
-        if nn_enabled != 0 && NM.built {
-            net_cfg(rope, ffn, sparse, feat, ema, lam, bal, zl, clip, wd);
+        #[cfg(not(feature = "mini"))]
+        if nn_enabled != 0 && neural::NM.built {
+            neural::net_cfg(rope, ffn, sparse, feat, ema, lam, bal, zl, clip, wd);
         }
         for i in 0..count as usize {
             let record = base + 8 + i * 40;
@@ -2385,15 +2400,21 @@ pub extern "C" fn cand_eval_batch(candidates: u32, ids: u32, lengths: u32, count
             let id_len = rd32(lengths as usize + i * 4) as usize;
             let mut ce = -1.0;
             let mut pct = 0.0;
-            let active = nn_enabled != 0 && NM.built && id_len >= 4;
+            #[cfg(not(feature = "mini"))]
+            let active = nn_enabled != 0 && neural::NM.built && id_len >= 4;
+            #[cfg(feature = "mini")]
+            let active = false;
             let row_out = result + i * stride;
             let sur_out = row_out + 120;
             if active {
+                #[cfg(not(feature = "mini"))]
+                {
                 if id_len > 68 { return -3; }
-                if NM.use_feat { net_candidate_features(text, text_ptr, lang, NM.feat); }
-                ce = net_pass(ids + (i * 68 * 4) as u32, id_len as i32, 0, sur_out as u32);
+                if neural::NM.use_feat { net_candidate_features(text, text_ptr, lang, neural::NM.feat); }
+                ce = neural::net_pass(ids + (i * 68 * 4) as u32, id_len as i32, 0, sur_out as u32);
                 if ce < 0.0 { return -4; }
-                pct = net_pct(ce, lang);
+                pct = neural::net_pct(ce, lang);
+                }
             }
             let ready = active && gate_enabled != 0;
             verdict(text_ptr as u32, text_len as u32, lang,
@@ -3187,14 +3208,14 @@ pub extern "C" fn trifid_attack(ct_off: u32, n: u32, budget: f64, top: i32) -> i
 // ═══════════════ БАТАРЕЯ ═══════════════
 
 static mut BAT: Vec<f64> = Vec::new();
-#[no_mangle] pub extern "C" fn bat_len() -> i32 { unsafe { BAT.len() as i32 } }
-#[no_mangle] pub extern "C" fn bat_at(i: i32) -> f64 { unsafe { BAT[i as usize] } }
-#[no_mangle] pub extern "C" fn bat_clear() { unsafe { BAT = Vec::new(); } }
-#[no_mangle] pub extern "C" fn bat_push(kind: f64, exact: f64, cov: f64, long: f64, tri: f64, solved: f64, ms: f64) {
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn bat_len() -> i32 { unsafe { BAT.len() as i32 } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn bat_at(i: i32) -> f64 { unsafe { BAT[i as usize] } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn bat_clear() { unsafe { BAT = Vec::new(); } }
+#[cfg_attr(not(feature = "mini"), no_mangle)] pub extern "C" fn bat_push(kind: f64, exact: f64, cov: f64, long: f64, tri: f64, solved: f64, ms: f64) {
     unsafe { BAT.extend_from_slice(&[kind,exact,cov,long,tri,solved,ms]); }
 }
 
-#[no_mangle]
+#[cfg_attr(not(feature = "mini"), no_mangle)]
 pub extern "C" fn enc_test(kind: i32, src: u32, n: u32, dst: u32, key: u32, kl: i32, lang: i32) -> i32 {
     unsafe {
         let s = core::slice::from_raw_parts(cp().add(src as usize), n as usize);

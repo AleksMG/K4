@@ -1,0 +1,20 @@
+[package]
+name = "cipherlab-core"
+version = "1.0.0"
+edition = "2021"
+
+[lib]
+path = "lib.rs"
+crate-type = ["cdylib"]
+
+[features]
+default = ["full"]
+full = []
+mini = []
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

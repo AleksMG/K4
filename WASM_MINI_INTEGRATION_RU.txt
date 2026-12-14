@@ -1,0 +1,452 @@
+WASM MINI: СБОРКА И ПОДКЛЮЧЕНИЕ
+================================
+
+1. Артефакты и назначение
+-------------------------
+lib.mini.wasm      Мини-модуль для классического анализа и solver.
+lib.mini.wasm.b64  Тот же файл в Base64 для хоста, который загружает WASM
+                   из встроенной строки.
+
+Далее приведена спецификация именно скомпилированного mini ABI: полный список
+экспортов, сигнатуры, семантика аргументов/результатов и карта смещений арены.
+Это не JS-обвязка приложения и не перечень абстрактных возможностей.
+
+Mini собирается из того же lib.rs, но с Cargo feature mini. Feature full
+остаётся сборкой по умолчанию. Эта инструкция не требует менять index.html,
+JS API полной версии, lib.wasm или lib.wasm.b64.
+
+Сборка из корня проекта:
+
+  cargo build --release --target wasm32-unknown-unknown \
+    --no-default-features --features mini
+
+Cargo выдаёт target/wasm32-unknown-unknown/release/cipherlab_core.wasm.
+Чтобы пересобрать поставляемые файлы:
+
+  cp target/wasm32-unknown-unknown/release/cipherlab_core.wasm lib.mini.wasm
+  base64 -w0 lib.mini.wasm > lib.mini.wasm.b64
+
+В release включены size-оптимизация, LTO, один codegen unit, panic=abort и
+strip. Для сборки нужны Rust target wasm32-unknown-unknown и Cargo.
+
+2. Фактический состав mini
+--------------------------
+Проверенный WASM содержит 47 функций-экспортов и экспорт памяти. Экспорты:
+
+  ABI/память/RNG:
+    abi_version, engine_init, arena_ptr, arena_size, zero, srand, rnd
+
+  текст/алфавиты:
+    tonum, tosym, mlen, cpy, eqbuf, rev, normL, langN
+
+  статистика:
+    ioc, chi, ent, score, detect
+
+  шифры:
+    affine, caesar, coltr, hill2, poly, rail, scyt, subst, xorb
+
+  solver и кандидаты:
+    attack_start, attack_tick, attack_done, attack_stage, attack_iters,
+    attack_best_score, best_txt, cand_count, cand_get, cand_key,
+    cand_eval_batch, verdict
+
+  корпус/словарь:
+    load_corpus, lex_load, findw, set_ref, train
+
+  отдельная атака:
+    trifid_attack
+
+Экспортов net_* и tok_* нет; neural network, обучение сети, BPE/tokenizer и
+batch-экспорты bat_* не входят в mini. Внутренние функции скоринга остаются
+внутренними, если нужны solver. cand_eval_batch и verdict сохраняют
+совместимость сигнатур с полной версией; neural-параметры в mini не запускают
+нейросеть и не меняют результат на neural-оценку.
+
+2.1. Полная таблица экспортов mini
+----------------------------------
+Типы WASM: i32/u32 — 32-битное целое; f64 — 64-битное число. Все указатели
+ниже являются смещениями от начала арены, кроме `arena_ptr()`, возвращающего
+физический базовый адрес. Для функций преобразования `dir=0` обычно означает
+прямое преобразование, `dir!=0` — обратное; исключения указаны ниже.
+
+  abi_version() -> u32
+    Версия ABI, сейчас 2.
+  arena_ptr() -> u32
+    Физический адрес начала арены в WebAssembly.Memory.
+  arena_size() -> u32
+    Размер арены: 33 554 432 байта.
+  engine_init() -> void
+    Сбрасывает словарь, hash-таблицу, таблицы n-грамм, STATE и RNG.
+    Не сбрасывает активный ATK и не обнуляет REF_T/REF_Q, заданные set_ref.
+  zero(off:i32,n:i32) -> void
+    Записывает n нулевых байт начиная с arena[off].
+  cpy(dst:i32,src:i32,n:i32) -> void
+    Копирует n байт внутри арены; перекрывающиеся области разрешены.
+  eqbuf(a:i32,b:i32,n:i32) -> i32
+    1, если n байт равны, иначе 0.
+  srand(s:i32) -> void; rnd() -> i32
+    Инициализирует общий RNG (s=0 заменяется на 1) и возвращает следующий
+    xorshift32 результат, ограниченный 31 битом. attack_start переустанавливает
+    RNG от длины текста и тем самым перекрывает вызов srand перед атакой.
+  langN(l:i32) -> i32
+    32 для l=1 (русский алфавит), иначе 26 (английский).
+  load_corpus(lang:i32,off:u32,len:u32) -> i32
+    Читает UTF-8 из arena[off..off+len], сохраняет текст/индексы и извлекает
+    словарь. Возвращает число буквенных символов; -1 для lang вне {0,1}.
+  lex_load(off:u32,len:u32) -> i32
+    Загружает компактные словарные записи; возвращает общее число слов,
+    -1 при обрезанной записи.
+  train() -> i32
+    Строит три- и четырёхграммные таблицы; возвращает суммарное число слов.
+  set_ref(lang:i32,t:f64,q:f64) -> void
+    Задаёт референсные средние trigram/quadrigram значения для verdict.
+    Значения сохраняются при engine_init; новый instance стартует с
+    REF_T=-7.6 и REF_Q=-9.0 для обоих языков.
+  findw(ptr:i32,len:i32,lang:i32) -> i32
+    Ищет слово из индексов букв. Возвращает смещение слова внутри LEXB либо
+    -1; len вне 2..18 даёт -1.
+  ioc(ptr:i32,n:i32,nn:i32) -> f64
+    Индекс совпадений; символы >= nn не учитываются, n<2 даёт 0.
+  chi(ptr:i32,n:i32,lang:i32) -> f64
+    χ² по частотам языка, нормированный на n; n<1 даёт 0.
+  ent(ptr:i32,n:i32,nn:i32) -> f64
+    Энтропия Шеннона в битах; символы >= nn пропускаются.
+  score(ptr:i32,n:i32,lang:i32) -> f64
+    Сумма log-оценок триграмм (не среднее). Для n<3 возвращает
+    floor_t(lang)*max(n,1).
+  detect(n:i32) -> i32
+    Читает n UTF-16 code units из RAW=0; эвристическая классификация
+    содержимого: 0 текст/не распознано, 1 цифры, 2 прочие символы,
+    5 только A/B, 6 текст с '#'.
+  normL(n:i32,lang:i32) -> i32
+    Читает n UTF-16 code units из RAW=0, нормализует их в индексы алфавита
+    и пишет байты в CT=40 960; возвращает число записанных букв.
+  tonum(src:i32,n:i32,dst:i32,mode:i32,nn:i32) -> i32
+    Переводит n байтов по mod nn. mode=0 даёт диапазон 1..nn,
+    остальные mode — 0..nn-1. Возвращает n.
+  tosym(src:i32,n:i32,dst:i32,alpha:i32,nn:i32) -> i32
+    Читает n индексов, таблицу alpha как nn little-endian u16 значений,
+    пишет n UTF-16 code units в dst (2*n байт); возвращает n.
+  mlen(ptr:i32,from:i32,n:i32,lang:i32) -> i32
+    Ищет словарные совпадения от from до n и возвращает максимальную длину
+    найденного слова (greedy scan, максимум слова 18 букв).
+  rev(src:i32,n:i32,dst:i32) -> void
+    Реверсирует n байт.
+  caesar(src:i32,n:i32,dst:i32,sh:i32,dir:i32,nn:i32) -> void
+    dir=0: c+sh; dir!=0: c-sh (mod nn).
+  affine(src:i32,n:i32,dst:i32,a:i32,b:i32,dir:i32,nn:i32) -> void
+    dir=0: a*c+b; dir!=0: a^-1*(c-b) (mod nn); для обратного хода a должен
+    иметь обратный элемент по mod nn.
+  subst(src:i32,n:i32,dst:i32,map:i32,dir:i32,nn:i32) -> void
+    map содержит nn байтов; dir=0 читает map[c], dir!=0 строит обратную map.
+  poly(src:i32,n:i32,dst:i32,key:i32,kl:i32,mode:i32,dir:i32,nn:i32,
+       step:i32) -> void
+    key — kl байт индексов. mode 0/6 — Vigenere-подобное сложение;
+    1 — k-c; 2 — вариант c-k/c+k; 3 — раздельная половина алфавита;
+    4 — plaintext-autokey; 5 — ciphertext-autokey; 7 — progressive key
+    с шагом step на каждый период; 8 — позиционный ключ i mod nn.
+    Для mode 0/2/3/4/5/6/7/8 dir задаёт прямой/обратный ход согласно
+    реализации; mode 1 всегда вычисляет k-c.
+  hill2(src:i32,n:i32,dst:i32,a:i32,b:i32,c:i32,d:i32,dir:i32,nn:i32)
+    -> void
+    Матрица 2x2 [[a,b],[c,d]] по mod nn; dir!=0 использует обратную матрицу.
+    Если determinant не обратим, функция выходит без записи; нечётный последний
+    байт копируется без преобразования.
+  rail(src:i32,n:i32,dst:i32,r:i32,dir:i32) -> void
+    Rail-fence с r рядами; r<2 — копирование.
+  scyt(src:i32,n:i32,dst:i32,w:i32,dir:i32) -> void
+    Маршрутная транспозиция по колонкам ширины w; w<2 — копирование.
+  coltr(src:i32,n:i32,dst:i32,key:i32,kl:i32,dir:i32) -> void
+    Колонная транспозиция; key — kl байт рангов, столбцы сортируются по байту,
+    затем по исходному индексу. kl<2 — копирование.
+  xorb(src:i32,n:i32,dst:i32,key:i32,kl:i32,nn:i32) -> void
+    XOR с повторяющимся ключом и mod nn; kl<1 — без записи.
+  attack_start(ct_off:u32,n:u32,lang:i32) -> i32
+    Запускает новую атаку с массивом индексов букв. 0 — успех; -1 неверный
+    язык, -2 пустой текст/длина >16 384, -3 диапазон вне арены.
+  attack_tick(budget:f64,rest:i32,steps:i32,temp:f64,dic:f64,polish:i32,
+              top:i32,maxk:i32,sqn:i32,dbl:i32,wb:f64) -> i32
+    Делает шаг solver; 1 — завершён, 0 — ещё работает. budget — число
+    итераций (clamp 1..10 000 000), не время.
+  attack_done() -> i32
+    1, если ATK отсутствует или завершён, иначе 0.
+  attack_stage() -> i32; attack_iters() -> f64
+    Позиция в динамическом плане solver (0..8) и число итераций; это не ID
+    шифра или вида атаки. Без ATK stage=-1, iters=0. Порядок методов
+    вычисляется из статистики входного текста и отдельным экспортом не выдаётся.
+  attack_best_score() -> f64
+    Score лучшего найденного кандидата; до найденного результата значение
+    может оставаться sentinel -1e18 после attack_start.
+  cand_count() -> i32
+    Число кандидатов в ATK.
+  cand_get(i:i32,out:u32,meta:u32) -> i32
+    Пишет текстовые symbol IDs в out; meta — 9 f64: score, coverage,
+    long-word coverage, word count, gap, normalized trigram score,
+    cipher kind, key length, name offset. name offset — индекс во внутреннем
+    names-буфере, а не адрес; name_at в mini не экспортирован, поэтому хосту
+    нужно показывать имя по cipher kind или собственному справочнику.
+    Возвращает длину или -1.
+  cand_key(i:i32,out:u32,cap:i32) -> i32
+    Пишет min(cap,key length) байт ключа; возвращает длину или -1.
+  best_txt(out:u32,meta:u32) -> i32
+    Пишет лучший текст; meta — 9 f64: coverage, long-word coverage,
+    word count, gap, score, normalized trigram score, cipher kind,
+    key length, name offset (внутренний индекс, см. cand_get). Возвращает
+    длину или -1.
+  verdict(ptr:u32,n:u32,lang:i32,nn_pct:f64,nn_ready:i32,cov_thr:f64,
+          long_thr:f64,aw_thr:f64,ngate_thr:f64,nw:f64,wq:f64,is_pf:i32,
+          pfkey_len:i32,out:u32) -> i32
+    Пишет 13 f64 в out: confidence, coverage, long coverage, word count,
+    gap, trigram score, dict gate, trigram gate, NN gate, Playfair gate,
+    solved, NN percent, NN ready. Возвращает solved (0/1). В mini для
+    нейросетевого результата передавайте nn_ready=0.
+  cand_eval_batch(candidates:u32,ids:u32,lengths:u32,count:i32,lang:i32,
+                 nn_enabled:i32,gate_enabled:i32,cov_thr:f64,long_thr:f64,
+                 aw_thr:f64,ngate_thr:f64,nw:f64,wq:f64,rope:i32,ffn:i32,
+                 sparse:i32,feat:i32,ema:i32,lam:f64,bal:f64,zl:f64,clip:f64,
+                 wd:f64,out:u32) -> i32
+    Пакетный ABI с layout, описанным в разделе 6; neural arguments сохранены
+    только ради совместимости, сеть в mini не вызывается.
+  trifid_attack(ct_off:u32,n:u32,budget:f64,top:i32) -> i32
+    Атакует переданный 27-символьный Trifid alphabet (J=26; plaintext scoring
+    выполняется по EN, lang=0), добавляет результаты в текущий ATK и возвращает
+    число добавленных кандидатов. Для доступа к ATK предварительно вызовите
+    attack_start с lang=0; n<16 даёт 0.
+  memory
+    Экспорт WebAssembly.Memory, доступный как e.memory.
+
+Низкоуровневые преобразования/статистика не проверяют каждый аргумент на
+границы арены и валидность алфавита. Всегда проверяйте offset+размер <=
+arena_size(), lang in {0,1}, nn>0, длины и размеры ключей. Для общих ошибок
+ABI-кода возврата нет; некорректный диапазон может привести к trap.
+RAW=0 ограничен областью до CT=40 960: detect/normL читают по 2 байта на
+UTF-16 code unit, поэтому вход не должен пересекать эту границу.
+Порядок symbol IDs: английский A=0..Z=25; русский соответствует RU_A в
+lib.rs (А,Б,В,Г,Д,Е,Ж,З,И,Й,К,Л,М,Н,О,П,Р,С,Т,У,Ф,Х,Ц,Ч,Ш,Щ,Ъ,Ы,Ь,Э,Ю,Я);
+Ё кодируется как Е.
+
+2.2. Карта адресов арены
+------------------------
+Смещения ниже — десятичные байты ОТ arena_ptr(), не абсолютные Wasm addresses.
+Физическая база зависит от сборки/экземпляра; узнавайте её вызовом arena_ptr().
+Размер арены — 33 554 432 bytes. Точные закреплённые области текущего исходника:
+
+  Offset       Размер/граница             Назначение
+  0            до 40 960                  RAW: UTF-16 для detect/normL
+  40 960       до 106 496                 CT: выход normL/буфер индексов
+  106 496      --                         T1, объявлен, в текущем коде не читается
+  139 264      --                         T2, объявлен, в текущем коде не читается
+  204 800      --                         SEG, объявлен, в текущем коде не читается
+  237 568      --                         KEY, объявлен, в текущем коде не читается
+  238 592      --                         MAP, объявлен, в текущем коде не читается
+  370 000      --                         EVAL, объявлен, в текущем коде не читается
+  405 000      1 000 000                  LEXB: 405 000..1 404 999
+  1 500 000    --                         COLA, не используется текущим кодом
+  1 510 000    --                         FRO, не используется текущим кодом
+  1 520 000    1 572 864                  HASH: 131 072 слота * 12 bytes
+  3 100 000    70 304                     TBL_TEN: 26^3 float32
+  3 200 000    131 072                    TBL_TRU: 32^3 float32
+  3 400 000    1 827 904                  TBL_QEN: 26^4 float32
+  5 300 000    4 194 304                  TBL_QRU: 32^4 float32
+  9 600 000    1 000 000                  TXT_EN: сохранённый корпус
+  10 700 000   1 000 000                  TXT_RU: сохранённый корпус
+  11 900 000   1 000 000                  IDX_EN: буквенные индексы
+  13 000 000   1 000 000                  IDX_RU: буквенные индексы
+  14 100 000   внутренняя                 META; judge scratch использует +4096
+  14 200 000   --                         SCRATCH, в mini не используется
+  15 300 000   --                         NET_BASE, neural-only, исключён из mini
+
+Промежутки между закреплёнными областями — не публичный ABI и могут быть
+переиспользованы только после сверки с этой версией lib.rs. Для этого бинарника
+хосту рекомендуется держать временные входы/выходы в свободной области
+16 000 000..32 000 000, не в LEXB и не в n-gram таблицах. Не загружайте входной
+корпус со смещения 1 000 000: оно ПЕРЕКРЫВАЕТ LEXB, куда load_corpus пишет
+словарные слова. Пример безопасных раздельных staging-адресов приведён ниже.
+
+LEXB и HASH не растут динамически: lexicon bytes ограничены 1 000 000,
+hash_put прекращает добавление при заполнении таблицы, а hash_get проверяет
+не более 64 слотов. Добавление слов при переполнении пропускается без ошибки;
+дедупликация сравнивает hash+длину, а не содержимое слова, поэтому коллизии
+могут слить разные слова. При высокой загрузке findw может вернуть -1 даже
+для существующего слова. Большой словарь предварительно тестируйте через
+findw/lex_load/train.
+
+3. Подключение из JavaScript
+----------------------------
+У модуля нет WASI или иных импортов; для инстанцирования достаточно {}.
+
+  const { instance } = await WebAssembly.instantiateStreaming(
+    fetch("/lib.mini.wasm"),
+    {}
+  );
+  const e = instance.exports;
+  if (e.abi_version() !== 2) throw new Error("Unsupported WASM ABI");
+
+Если используется Base64:
+
+  const bytes = Uint8Array.from(atob(base64Text), c => c.charCodeAt(0));
+  const { instance } = await WebAssembly.instantiate(bytes, {});
+
+arena_ptr() возвращает физический базовый адрес арены в WASM-памяти;
+arena_size() возвращает размер арены (32 MiB). Все pointer-аргументы функций
+ABI — смещения ОТ НАЧАЛА арены, а не физические адреса. Для чтения/записи
+хостом используйте memory.buffer с индексом arena_ptr() + offset, а в функции
+WASM передавайте только offset. Исключение — сам результат arena_ptr().
+
+  const base = e.arena_ptr();
+  function write(offset, bytes) {
+    new Uint8Array(e.memory.buffer, base + offset, bytes.length).set(bytes);
+  }
+  function read(offset, length) {
+    return new Uint8Array(e.memory.buffer, base + offset, length);
+  }
+
+Выделяйте непересекающиеся смещения для корпуса, входа и результатов. Не
+сохраняйте TypedArray/DataView при вызовах, которые могут аллоцировать память:
+memory.grow отсоединяет старые JS views. Создавайте view заново после таких
+вызовов. Базовый адрес и смещения берите из текущего экземпляра.
+
+4. Инициализация корпуса и словаря
+----------------------------------
+Для каждого нового экземпляра:
+
+  e.engine_init();
+  const en = new TextEncoder().encode(englishCorpus);
+  const ru = new TextEncoder().encode(russianCorpus);
+  write(16_000_000, en);
+  const enCount = e.load_corpus(0, 16_000_000, en.length);
+  write(17_200_000, ru);
+  const ruCount = e.load_corpus(1, 17_200_000, ru.length);
+  const wordCount = e.train();
+
+lang=0 означает английский, lang=1 — русский. load_corpus принимает UTF-8;
+возвращает количество распознанных буквенных символов, либо -1 для неверного
+языка. train строит таблицы три- и четырёхграмм по загруженному тексту и
+словарю; возвращаемое значение — число загруженных слов. Корпус ограничен
+внутренними буферами примерно в 1 000 000 символов на язык.
+В примере входы записаны в свободный staging-диапазон из карты адресов;
+держите каждый UTF-8 буфер не больше 1 000 000 байт и проверяйте
+offset+length <= arena_size().
+
+lex_load необязателен. Формат словаря — последовательность записей:
+байт языка (0/1), байт длины, затем длина байт с индексами букв алфавита;
+последний байт потока — 255. Длина слова должна быть 2..18, каждый индекс
+должен быть меньше langN(lang). Слова, которые не проходят проверку,
+пропускаются. Буфер записи передаётся как смещение от начала арены.
+После загрузки словаря повторно вызовите train().
+
+engine_init сбрасывает таблицы и словарь, но не является гарантией полного
+сброса всех состояний solver/аллокаций. Для независимых задач надёжнее создать
+новый WASM instance; для следующего solver-запуска в том же экземпляре
+обязательно вызовите attack_start.
+
+5. Запуск классического solver
+------------------------------
+Шифртекст для attack_start должен быть массивом байтов-индексов букв
+(0..langN(lang)-1), а не UTF-8/ASCII строкой. Хост преобразует UI-текст в
+индексы согласно алфавиту приложения, записывает их в staging-область
+18 400 000 и вызывает:
+
+  const cipherOffset = 18_400_000;
+  write(cipherOffset, cipherSymbolBytes);
+  const rc = e.attack_start(cipherOffset, cipherSymbolBytes.length, lang);
+
+Коды ошибки attack_start: -1 — неизвестный язык; -2 — пустая строка или
+длина больше 16 384; -3 — выход за арену.
+
+Далее вызывайте attack_tick до завершения:
+
+  while (e.attack_done() === 0) {
+    const done = e.attack_tick(
+      20_000,  // budget: число внутренних итераций, НЕ миллисекунды
+      1,       // rest
+      1_000,   // steps
+      20.0,    // temp
+      0.1,     // dic
+      1,       // polish
+      5,       // top
+      8,       // maxk
+      2,       // sqn
+      2,       // dbl
+      0.5      // wb
+    );
+    if (done !== 0) break;
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+
+attack_tick возвращает 1 по завершении и 0, пока работа продолжается.
+attack_done() возвращает 1, если solver завершён или ещё не запускался.
+attack_stage() и attack_iters() дают текущую стадию и число итераций.
+budget ограничивается диапазоном 1..10 000 000, но это не wall-clock deadline:
+один вызов может занять разное время в зависимости от входа/стадии. Планируйте
+вызовы из Worker, если нельзя блокировать UI.
+
+После появления кандидатов:
+
+  const count = e.cand_count();
+  const textOffset = 18_500_000;
+  const metaOffset = 18_520_000;
+  const length = e.cand_get(0, textOffset, metaOffset);
+  const symbols = read(textOffset, length).slice();
+
+cand_get пишет length байт с индексами символов (не NUL-terminated) и 9 f64
+метаданных: score, coverage, long-word coverage, word count, gap, normalized
+trigram score, cipher kind, key length и name offset. cand_key(i, out, cap)
+пишет байты ключа. best_txt(out, meta) возвращает лучший текст и метаданные.
+Для отображения результата конвертируйте индексы обратно через алфавит UI.
+Отрицательный результат cand_get/best_txt означает отсутствие кандидата.
+
+6. Оценка кандидатов и сохранённый batch ABI
+--------------------------------------------
+cand_eval_batch оставлен с прежней сигнатурой из 24 параметров:
+
+  (candidates, ids, lengths, count, lang, nn_enabled, gate_enabled,
+   cov_thr, long_thr, aw_thr, ngate_thr, nw, wq, rope, ffn, sparse, feat,
+   ema, lam, bal, zl, clip, wd, out)
+
+Пакет candidates начинается со смещения в арене и содержит:
+  u32 count, u32 total_size, затем count записей по 40 байт.
+В записи: u32 text_offset_relative_to_packet, u32 text_length,
+u32 key_offset, u32 key_length, u32 name_offset, u32 name_length,
+f64 score, u32 is_pf, u32 pfkey_length.
+Текстовые смещения относятся к началу пакета. lengths должен указывать на
+count элементов u32 в арене; mini читает их, но не использует neural IDs.
+count должен быть 0..24 и совпадать с count в заголовке.
+
+out — массив результатов с шагом 400 байт на запись. Первые 120 байт
+содержат 15 f64: 13 полей verdict, затем ce и pct. В mini ce=-1, pct=0;
+нейросеть не вычисляется. Параметры neural-конфигурации нужны только для
+сохранения прежнего ABI. Если хосту не требуется batch-оценка, используйте
+cand_get/best_txt и не вызывайте этот интерфейс.
+
+7. Отдельная атака и ограничения
+--------------------------------
+trifid_attack(ct_offset, n, budget, top) использует индексы символов; перед
+вызовом сначала запустите attack_start, так как эта функция работает с
+состоянием текущего solver. Она возвращает число найденных кандидатов.
+
+Модуль не импортирует часы, поэтому гарантировать бюджет времени нельзя.
+Память WASM имеет начальный размер 529 страниц и в бинарнике не задан
+максимум; арена solver — фиксированные 32 MiB. Размер корпуса/словаря и
+вызовы, создающие Vec, могут приводить к memory.grow. В mini нет функций
+network reset, trace, restarts и API-кода ошибок для всех возможных ошибок;
+panic=abort не позволяет восстановить тот же instance после panic.
+
+srand(seed) экспортирован, но attack_start сам переустанавливает внутреннее
+состояние RNG на значение, зависящее от длины текста. Поэтому srand не задаёт
+seed атаки; одинаковая длина сама по себе может дать одинаковую начальную
+последовательность. Это текущее поведение общего исходника, оно не менялось
+ради отдельной mini-сборки.
+
+8. Проверки этой сборки
+-----------------------
+Проверены: сборки feature full и mini; unit test сортировки score; успешная
+инстанциация в Node без импортов; загрузка английского и русского корпуса,
+train, attack_start и attack_tick; отсутствие net_*/tok_* экспортов; отсутствие
+debug/name custom sections.
+
+Размер фактического mini WASM — 129 489 байт (126,5 KiB); Base64-файл —
+172 652 байта. Это меньше полной сборки, но не 25–60 KiB. Неиспользуемые
+нейросетевые/BPE экспортируемые блоки исключены; полное сокращение до меньшего
+ориентира потребует отдельной оптимизации аллокатора/stdlib и не входит в эту
+сборку.
